@@ -14,7 +14,7 @@ Le [specifiche tecniche](https://claude.ai/artifact/EhHe89btwLXRtVsiwKKgwy) dico
 3. Controlla "Scelte e ipotesi" e "Rischi e punti aperti". Se il lavoro dipende da un'ipotesi non confermata e cambiare idea dopo costerebbe molto, chiedi. Altrimenti procedi e dichiara l'ipotesi nella consegna.
 4. Leggi anche `regole-collezione-magic` se tocchi copie, posizioni, import o export, e `dati-scryfall-magic` se tocchi ricerca, immagini o prezzi.
 
-La prova tecnica viene prima della fase 1: ricerca in italiano, prezzi delle stampe italiane e un import di esempio, con carte reali.
+La prova tecnica viene prima della fase 1: ricerca in italiano e in giapponese, prezzi delle stampe italiane e giapponesi e un import di esempio, con carte reali.
 
 ## Tecnologie
 
@@ -33,7 +33,7 @@ L'hosting non era ancora deciso quando questa skill è stata scritta: controlla 
 
 ## Lingua
 
-- Interfaccia, messaggi di errore, documenti e testi delle pull request: italiano.
+- Interfaccia, messaggi di errore, documenti e testi delle pull request: italiano. Le carte invece sono in italiano, inglese e giapponese.
 - Nomi nel codice e nel database: inglese. È una convenzione proposta da questa skill, non dalle specifiche.
 - Usa sempre gli stessi termini:
 

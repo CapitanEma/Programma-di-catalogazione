@@ -27,11 +27,11 @@ Solo se coincidono **tutti** questi campi: stampa, finitura, condizione, lingua,
 | Quantità | Intero, almeno 1. A zero la voce si elimina |
 | Finitura | normale, foil, etched; deve esistere per quella stampa |
 | Condizione | MT, NM, EX, GD, LP, PL, PO; iniziale NM |
-| Lingua | Si salva sulla voce, anche se la stampa ne ha una |
+| Lingua | `it`, `en`, `ja`; si salva sulla voce, anche se la stampa ne ha una |
 | Posizione | Obbligatoria; se manca, "Da sistemare" |
 | Numero di collezione | Testo, mai numero: può contenere lettere e simboli |
 
-Se la stampa italiana manca su Scryfall, collega la stampa inglese e lascia la lingua "it" sulla voce.
+Se la stampa italiana o giapponese manca su Scryfall, collega la stampa inglese con lo stesso set e numero e lascia la lingua reale (`it` o `ja`) sulla voce. Le altre lingue non sono previste: se un import ne contiene una, mostra la riga nell'anteprima e lascia decidere l'utente.
 
 ## Posizioni
 
@@ -50,13 +50,16 @@ Esempio di spostamento: 2 copie su 5 dal raccoglitore alla scatola. Il raccoglit
 1. Leggi il file senza salvare nulla.
 2. Riconosci le colonne di ManaBox. La sua guida elenca nome, codice o nome del set, quantità, foil, numero, lingua, condizione, prezzo e valuta di acquisto, ID Scryfall. Alcune intestazioni hanno varianti (`Card number` o `Collector number`). La guida non elenca i valori ammessi: verificali su un'esportazione reale di Emanuele prima di fissarli nel codice.
 3. Identifica ogni riga in quest'ordine: ID Scryfall, poi set e numero, poi nome e set.
-4. Mostra l'anteprima: righe riconosciute, righe con più stampe possibili, righe non riconosciute.
-5. Per le righe ambigue sceglie l'utente. Non scegliere una stampa al suo posto.
-6. Salva solo dopo la conferma, registrando nell'importazione le quantità aggiunte per ogni voce.
+4. Se la lingua della riga non coincide con quella della stampa trovata, cerca la stampa nella lingua della riga; se manca, applica il ripiego sull'inglese e segnalalo nell'anteprima.
+5. Mostra l'anteprima: righe riconosciute, righe con più stampe possibili, righe non riconosciute.
+6. Per le righe ambigue sceglie l'utente. Non scegliere una stampa al suo posto.
+7. Salva solo dopo la conferma, registrando nell'importazione le quantità aggiunte per ogni voce.
 
 Nessuna riga si perde in silenzio: riconosciute + ambigue + non riconosciute = righe del file. Per ogni riga non riconosciuta mostra numero di riga e motivo. Un valore sconosciuto (condizione, lingua, finitura) è un problema da mostrare, non da sostituire con il valore iniziale.
 
 Corrispondenza delle condizioni ManaBox, da confermare sul file reale: mint MT, near_mint NM, excellent EX, good GD, light_played LP, played PL, poor PO.
+
+Leggi il file come UTF-8 e controlla che i nomi giapponesi restino leggibili. Se la codifica è diversa, avvisa: non salvare nomi illeggibili.
 
 ## Annullare un import
 
@@ -77,12 +80,13 @@ L'export è anche il backup, perché il piano gratuito di Supabase non ne includ
 - Modifica che rende una voce uguale a un'altra: si fondono.
 - Import interrotto da un errore a metà: nessun cambiamento.
 - Import con la stessa carta su due righe.
-- Export e reimport con virgole, virgolette, accenti e a capo nelle note.
+- Export e reimport con virgole, virgolette, accenti, caratteri giapponesi e a capo nelle note.
+- La stessa carta in italiano, inglese e giapponese: tre voci distinte, anche quando due usano la stessa stampa inglese come ripiego.
 
 ## Da quali ipotesi dipende
 
 - **I3, un solo utente:** nessun campo proprietario condiviso né ruoli.
-- **I4, carte in italiano e inglese:** lingua sulla voce e ripiego sulla stampa inglese.
+- **I4, lingue delle carte:** italiano, inglese e giapponese, come indicato da Emanuele il 30 dicembre 2026.
 - **I5, fino a 20.000 stampe:** dimensione dei dati di prova.
 
 Se una di queste cambia nelle specifiche, aggiorna questa skill.

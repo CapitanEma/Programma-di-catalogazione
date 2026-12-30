@@ -32,27 +32,34 @@ Fonte: [limiti di Scryfall](https://scryfall.com/docs/api/rate-limits).
 | --- | --- |
 | Cercare per nome e vedere tutte le stampe | `/cards/search` con `unique=prints` |
 | Includere le stampe non inglesi | aggiungere `include_multilingual=true` (di norma è spento) |
-| Stampa da set e numero | `/cards/:set/:numero`, con `/it` per l'italiano |
+| Stampa da set e numero | `/cards/:set/:numero`, con `/it` per l'italiano e `/ja` per il giapponese |
 | Molte carte (import, prezzi) | `POST /cards/collection`, massimo 75 per richiesta |
 
 - La ricerca restituisce fino a 175 carte per pagina: gestisci le pagine successive.
 - In `/cards/collection` le carte mancanti finiscono in `not_found` e spostano le posizioni. Abbina i risultati per ID o per set e numero, mai per ordine ([documentazione](https://scryfall.com/docs/api/cards/collection)).
 - Gli identificatori con il solo `name` o con `oracle_id` restituiscono l'edizione più recente: non usarli per decidere quale stampa possiede l'utente.
-- La documentazione di `/cards/collection` non parla della lingua. Per una stampa italiana usa l'ID Scryfall o `/cards/:set/:numero/it`.
+- La documentazione di `/cards/collection` non parla della lingua. Per una stampa italiana o giapponese usa l'ID Scryfall oppure `/cards/:set/:numero/it` o `/ja`. Controlla sempre che `lang` nella risposta sia la lingua richiesta.
 
 ## Leggere una carta
 
 - `collector_number` è testo.
 - Le finiture sono `nonfoil`, `foil`, `etched`. Nell'app `nonfoil` è "normale".
-- `printed_name` è il nome stampato e può mancare: in quel caso mostra `name`, che è in inglese.
+- `printed_name` è il nome stampato e può mancare: in quel caso mostra `name`, che è in inglese. Per le carte giapponesi mostra anche `name` accanto al nome stampato, così si riconoscono e si cercano senza scrivere in giapponese.
 - Nelle carte a due facce `image_uris` e `colors` possono mancare sulla carta e trovarsi in ogni elemento di `card_faces`. Scrivi una sola funzione che li legge in entrambi i casi.
 - `oracle_id` può mancare sulla carta (layout `reversible_card`): sta sulle facce.
 
 Fonte: [oggetto carta](https://scryfall.com/docs/api/cards).
 
-## Italiano
+## Lingue: italiano, inglese, giapponese
 
-Scryfall supporta l'italiano (`it`), ma sui set vecchi la copertura è limitata. Se la stampa italiana manca, proponi quella inglese dello stesso set e numero e mantieni la lingua italiana sulla voce, avvisando l'utente.
+La collezione contiene carte in queste tre lingue. I codici Scryfall sono `it`, `en`, `ja`. Sulle carte il giapponese è stampato "JP": accetta `jp` in ingresso, ma salva `ja` ([lingue](https://scryfall.com/docs/api/languages)).
+
+- Sui set vecchi la copertura delle lingue diverse dall'inglese è limitata. Se la stampa italiana o giapponese manca, proponi quella inglese dello stesso set e numero, mantieni la lingua reale sulla voce e avvisa l'utente.
+- Se non esiste nemmeno la stampa inglese con lo stesso set e numero, non collegarne una simile: mostra la carta come non riconosciuta e lascia scegliere l'utente.
+- Con una tastiera giapponese il testo si compone in più passaggi: non avviare la ricerca finché la composizione non è finita (`compositionend`).
+- Non scartare le ricerche brevi in giapponese: un nome può avere pochissimi caratteri.
+
+**Punto aperto:** la documentazione letta non dice se la ricerca trova una carta dal nome stampato in italiano o in giapponese. Va verificato nella prova tecnica per entrambe le lingue. La ricerca per set e numero deve funzionare sempre.
 
 ## Prezzi
 
@@ -63,13 +70,15 @@ Scryfall supporta l'italiano (`it`), ma sui set vecchi la copertura è limitata.
 - Non salvare lo storico per carta. Nella fase 2 si salva una riga al giorno con il totale.
 - Presenta il valore come stima.
 
-**Punto aperto:** la documentazione non dice se le stampe italiane hanno un prezzo. Lo stabilisce la prova tecnica. Se manca, le specifiche prevedono di usare il prezzo della stampa inglese e segnalarlo nell'interfaccia.
+**Punto aperto:** la documentazione non dice se le stampe italiane e giapponesi hanno un prezzo. Lo stabilisce la prova tecnica, lingua per lingua. Se manca, le specifiche prevedono di usare il prezzo della stampa inglese e segnalarlo nell'interfaccia: una carta giapponese può valere molto di più o di meno di quella inglese.
 
 ## Immagini
 
 - Non ritagliarle, deformarle, ricolorarle o coprirle. Nome dell'artista e copyright restano visibili.
 - Non aggiungere loghi o filigrane. Segnala foil e quantità fuori dall'immagine.
 - Se usi `art_crop`, mostra artista e copyright nella stessa schermata.
+- Mostra l'immagine della stampa nella lingua della voce. Se usi quella inglese come ripiego, scrivilo.
+- `image_status` può valere `missing` o `placeholder`: in quel caso mostra nome, set e numero, non un riquadro vuoto.
 - Carica le immagini degli elenchi solo quando servono e nel formato piccolo.
 
 ## Se Scryfall non risponde
@@ -78,10 +87,10 @@ La collezione resta consultabile, perché le stampe possedute sono salvate nel d
 
 ## Test
 
-Usa risposte reali salvate nel repository. Servono almeno: carta normale, carta a due facce, numero con lettere o simboli, finitura etched, stampa italiana, carta senza prezzo, risposta con `not_found`, errore 429.
+Usa risposte reali salvate nel repository. Servono almeno: carta normale, carta a due facce, numero con lettere o simboli, finitura etched, stampa italiana, stampa giapponese, stampa che manca nella lingua richiesta, carta senza prezzo, risposta con `not_found`, errore 429.
 
 ## Da quali ipotesi dipende
 
-- **I4, carte in italiano e inglese:** ricerca multilingue.
+- **I4, lingue delle carte:** italiano, inglese e giapponese, come indicato da Emanuele il 30 dicembre 2026.
 - **I5, fino a 20.000 stampe:** 267 richieste per aggiornare i prezzi, poco più di 2 minuti.
 - **I6, prezzi come stima in euro:** Scryfall basta come fonte. Se servono prezzi per vendere, no.
