@@ -65,6 +65,6 @@ L'hosting non era ancora deciso quando questa skill è stata scritta: controlla 
 
 ## Consegna
 
-Lavora su un ramo separato, una funzione o una correzione alla volta. Nella consegna scrivi: che cosa può fare ora Emanuele, quale funzione copre, come l'hai verificata, quali ipotesi hai usato e che cosa resta aperto. Se un controllo non è stato eseguito o non passa, dillo.
+Parti da `develop` aggiornato e lavora su un ramo separato, una funzione o una correzione alla volta. Apri la pull request verso `develop`, non verso `main`, che su GitHub è il ramo predefinito: indica la base in modo esplicito. Nella consegna scrivi: che cosa può fare ora Emanuele, quale funzione copre, come l'hai verificata, quali ipotesi hai usato e che cosa resta aperto. Se un controllo non è stato eseguito o non passa, dillo.
 
 Se durante il lavoro una scelta cambia, proponi la modifica alle specifiche nella stessa consegna.
