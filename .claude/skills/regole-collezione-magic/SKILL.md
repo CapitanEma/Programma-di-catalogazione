@@ -1,0 +1,88 @@
+---
+name: regole-collezione-magic
+description: Regole sui dati del catalogo Magic. Usala quando il lavoro tocca copie possedute, quantità, finiture, condizioni, posizioni, spostamenti, import o export CSV, annullamenti o le relative tabelle.
+---
+
+# Regole della collezione
+
+Riferimento: "Modello dei dati" e "Formato CSV" nelle [specifiche](https://claude.ai/artifact/EhHe89btwLXRtVsiwKKgwy). Il metodo di lavoro è in `sviluppo-catalogo-magic`.
+
+## Stampa e voce sono cose diverse
+
+La **stampa** descrive una carta pubblicata (set, numero, lingua, immagini, prezzi). È una copia dei dati Scryfall e non si modifica a mano. La **voce di collezione** descrive le copie possedute. Si salvano solo le stampe possedute o desiderate, non tutto il catalogo di Magic.
+
+## Quando due copie sono la stessa voce
+
+Solo se coincidono **tutti** questi campi: stampa, finitura, condizione, lingua, posizione, note, prezzo di acquisto, data di acquisto.
+
+- Se coincidono, si somma la quantità. Se uno è diverso, è un'altra voce.
+- Due campi vuoti coincidono. In Postgres un vincolo di unicità normale considera diversi due `NULL`: usa `NULLS NOT DISTINCT` o un valore equivalente, altrimenti nascono doppioni.
+- La regola vale ovunque: aggiunta, modifica, spostamento, import. Scrivila in un solo punto.
+- Il vincolo deve esistere anche nel database.
+
+## Valori ammessi
+
+| Campo | Regola |
+| --- | --- |
+| Quantità | Intero, almeno 1. A zero la voce si elimina |
+| Finitura | normale, foil, etched; deve esistere per quella stampa |
+| Condizione | MT, NM, EX, GD, LP, PL, PO; iniziale NM |
+| Lingua | Si salva sulla voce, anche se la stampa ne ha una |
+| Posizione | Obbligatoria; se manca, "Da sistemare" |
+| Numero di collezione | Testo, mai numero: può contenere lettere e simboli |
+
+Se la stampa italiana manca su Scryfall, collega la stampa inglese e lascia la lingua "it" sulla voce.
+
+## Posizioni
+
+- Il nome è unico. I tipi sono raccoglitore, scatola, mazzo, altro.
+- "Da sistemare" esiste sempre e non si può eliminare.
+- Una posizione con carte si elimina solo dopo aver scelto dove spostarle.
+
+## Operazioni tutto o niente
+
+Import, spostamenti e annullamenti riescono per intero o non cambiano nulla. Più chiamate separate dal browser non lo garantiscono: esegui l'operazione in una sola transazione, per esempio con una funzione Postgres.
+
+Esempio di spostamento: 2 copie su 5 dal raccoglitore alla scatola. Il raccoglitore resta a 3. Se nella scatola c'è già la stessa voce, la sua quantità cresce di 2; altrimenti nasce una voce da 2. Il totale prima e dopo è uguale.
+
+## Import CSV
+
+1. Leggi il file senza salvare nulla.
+2. Riconosci le colonne di ManaBox. La sua guida elenca nome, codice o nome del set, quantità, foil, numero, lingua, condizione, prezzo e valuta di acquisto, ID Scryfall. Alcune intestazioni hanno varianti (`Card number` o `Collector number`). La guida non elenca i valori ammessi: verificali su un'esportazione reale di Emanuele prima di fissarli nel codice.
+3. Identifica ogni riga in quest'ordine: ID Scryfall, poi set e numero, poi nome e set.
+4. Mostra l'anteprima: righe riconosciute, righe con più stampe possibili, righe non riconosciute.
+5. Per le righe ambigue sceglie l'utente. Non scegliere una stampa al suo posto.
+6. Salva solo dopo la conferma, registrando nell'importazione le quantità aggiunte per ogni voce.
+
+Nessuna riga si perde in silenzio: riconosciute + ambigue + non riconosciute = righe del file. Per ogni riga non riconosciuta mostra numero di riga e motivo. Un valore sconosciuto (condizione, lingua, finitura) è un problema da mostrare, non da sostituire con il valore iniziale.
+
+Corrispondenza delle condizioni ManaBox, da confermare sul file reale: mint MT, near_mint NM, excellent EX, good GD, light_played LP, played PL, poor PO.
+
+## Annullare un import
+
+Togli solo le quantità aggiunte da quell'import, non le copie che c'erano già.
+
+**Punto aperto:** le specifiche non dicono che cosa fare se, dopo l'import, quelle copie sono state spostate, modificate o eliminate. Chiedi a Emanuele prima di realizzare l'annullamento. Nel frattempo non toccare mai altre voci per far tornare i conti.
+
+## Export CSV
+
+Il file esportato, reimportato in un catalogo vuoto, deve ricreare la stessa collezione. Le colonne di ManaBox non bastano: servono anche nome e tipo della posizione, note, data di acquisto e la finitura etched. Aggiungi colonne proprie e falle riconoscere all'import.
+
+L'export è anche il backup, perché il piano gratuito di Supabase non ne include uno: deve contenere tutta la collezione, non solo le voci filtrate.
+
+## Casi da provare sempre
+
+- La stessa voce aggiunta due volte, con note e dati di acquisto vuoti.
+- Spostamento parziale, totale e verso una posizione che ha già la stessa voce.
+- Modifica che rende una voce uguale a un'altra: si fondono.
+- Import interrotto da un errore a metà: nessun cambiamento.
+- Import con la stessa carta su due righe.
+- Export e reimport con virgole, virgolette, accenti e a capo nelle note.
+
+## Da quali ipotesi dipende
+
+- **I3, un solo utente:** nessun campo proprietario condiviso né ruoli.
+- **I4, carte in italiano e inglese:** lingua sulla voce e ripiego sulla stampa inglese.
+- **I5, fino a 20.000 stampe:** dimensione dei dati di prova.
+
+Se una di queste cambia nelle specifiche, aggiorna questa skill.
