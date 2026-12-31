@@ -38,13 +38,13 @@ Regole:
 - Al primo avvio il catalogo è vuoto: mostra che l'importazione è in corso, non "nessuna carta trovata".
 - L'app mostra la data dell'ultimo aggiornamento riuscito.
 
-Nel passo 2 dell'MVP misura spazio occupato dal database, durata dell'importazione e memoria usata, e riportali nella consegna.
+Misure del 31 dicembre 2026, con il catalogo vero (226.846 stampe, 38.532 carte): importazione in 17 secondi con rete veloce, 360 MB di memoria al massimo, database di 137 MB dopo la prima importazione e 192 MB dopo un aggiornamento. Se modifichi l'importazione, misura di nuovo.
 
 ## Cercare nel catalogo locale
 
 - Cerca sia in `name` (inglese) sia in `printed_name` (italiano o giapponese), senza distinguere maiuscole e accenti. Cerca anche per set e numero.
 - Fai scegliere prima la carta, poi mostra tutte le sue stampe raggruppate per espansione, riconoscendole da `oracle_id` e non dal nome.
-- La ricerca sull'intero catalogo risponde entro 1 secondo: servono indici adatti. Provala con il catalogo vero, non con poche righe. Gli indici a trigrammi possono non aiutare con i nomi giapponesi di uno o due caratteri: verificalo.
+- La ricerca sull'intero catalogo risponde entro 1 secondo: servono indici adatti. Provala con il catalogo vero, non con poche righe. La ricerca legge la tabella `Cards`, una riga per carta con tutti i suoi nomi già normalizzati: risponde in meno di 0,1 secondi anche con un solo carattere giapponese, senza indici a trigrammi.
 - Durante la digitazione aspetta una breve pausa e ignora le risposte di ricerche superate.
 
 ## Leggere una carta
@@ -66,13 +66,13 @@ La collezione contiene carte in queste tre lingue. I codici Scryfall sono `it`, 
 - Con una tastiera giapponese il testo si compone in più passaggi: non avviare la ricerca finché la composizione non è finita (`compositionend`).
 - Non scartare le ricerche brevi in giapponese: un nome può avere pochissimi caratteri.
 
-**Da verificare nel passo 2 dell'MVP:** quante stampe italiane e giapponesi hanno `printed_name`. Senza, si trovano solo con il nome inglese o con set e numero, che devono funzionare sempre.
+Il nome stampato, sulla carta o sulle sue facce, manca solo sullo 0,7% delle stampe italiane e sullo 0,5% delle giapponesi (31 dicembre 2026). Quelle si trovano con il nome inglese o con set e numero, che devono funzionare sempre. In 199 nomi giapponesi c'è anche la pronuncia tra parentesi, per esempio 脱（だっ）出: la ricerca la ignora.
 
 ## Prezzi
 
 I prezzi arrivano con l'aggiornamento del catalogo e si salvano sulla stampa già nell'MVP, con la loro data. Mostrare il valore stimato (F8) è invece fase 2.
 
-- Salva e usa solo i valori in euro: `eur`, `eur_foil`, `eur_etched`, secondo la finitura della voce. Arrivano come testo. Convertili in `decimal` con `CultureInfo.InvariantCulture`, mai in `double`: con le impostazioni italiane il punto può essere letto come separatore delle migliaia.
+- Salva e usa solo i valori in euro: `eur`, `eur_foil`, `eur_etched`, secondo la finitura della voce. Al 31 dicembre 2026 `eur_etched` è vuoto per tutte le stampe importate. Arrivano come testo. Convertili in `decimal` con `CultureInfo.InvariantCulture`, mai in `double`: con le impostazioni italiane il punto può essere letto come separatore delle migliaia.
 - Prezzo assente significa "senza prezzo", mai zero. Non sostituire il prezzo foil con quello normale.
 - Mostra sempre la data del prezzo e, accanto ai totali, quante carte non hanno un prezzo.
 - Non salvare lo storico per carta. Nella fase 2 si salva una riga con il totale per ogni giorno in cui i prezzi vengono aggiornati.

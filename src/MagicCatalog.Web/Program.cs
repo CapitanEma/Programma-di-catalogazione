@@ -1,3 +1,4 @@
+using MagicCatalog.Web.Catalog;
 using MagicCatalog.Web.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -48,6 +49,19 @@ if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath
 }
 
 builder.Services.AddScoped<StartupInitializer>();
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpClient(ScryfallClient.HttpClientName, ScryfallClient.Configure)
+    // Un reindirizzamento potrebbe portare fuori da Scryfall.
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+builder.Services.AddSingleton<ScryfallClient>();
+builder.Services.AddScoped<CatalogImporter>();
+builder.Services.AddScoped<CatalogSearch>();
+builder.Services.AddScoped<ImageStore>();
+if (builder.Configuration.GetValue("Catalog:AutoUpdate", true))
+{
+    builder.Services.AddHostedService<CatalogUpdateService>();
+}
 
 var app = builder.Build();
 

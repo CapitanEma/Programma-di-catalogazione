@@ -1,0 +1,18 @@
+@model PrintingItem
+@{
+    var size = ViewData["Size"] is ImageSize value ? value : ImageSize.Small;
+    var faces = size == ImageSize.Small ? 1 : Model.Images?.Versions.Length ?? 0;
+    var text = $"{Model.DisplayName}, {Model.SetName}, numero {Model.CollectorNumber}";
+}
+@if (Model.Images is { } images)
+{
+    @for (var face = 0; face < faces; face++)
+    {
+        <img class="card-image" loading="lazy" alt="@text"
+             src="@Url.Action("Get", "Images", new { id = images.PrintingId, face, size, v = images.Versions[face] })" />
+    }
+}
+else
+{
+    <span class="card-image card-image-missing">@text</span>
+}

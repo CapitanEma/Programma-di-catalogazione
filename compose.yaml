@@ -10,12 +10,15 @@ services:
     ports:
       - "${APP_PORT:-8080}:8080"
     environment:
+      # Fuso orario delle date mostrate nelle pagine.
+      TZ: Europe/Rome
       Database__Host: db
       Database__Password: ${DB_PASSWORD:?imposta DB_PASSWORD nel file .env}
       Login__Username: ${LOGIN_USERNAME:?imposta LOGIN_USERNAME nel file .env}
       Login__Password: ${LOGIN_PASSWORD:?imposta LOGIN_PASSWORD nel file .env}
     volumes:
       - keys:/data/keys
+      - images:/data/images
 
   # Nessuna porta pubblicata: il database è raggiungibile solo dall'app.
   db:
@@ -37,4 +40,5 @@ services:
 
 volumes:
   database:
+  images:
   keys:

@@ -1,0 +1,60 @@
+@model CardViewModel
+@{
+    ViewData["Title"] = Model.Name;
+}
+<p><a asp-action="Index">Cerca un'altra carta</a></p>
+<h1 class="h3">@Model.Name</h1>
+@if (Model.ItalianName is not null && Model.ItalianName != Model.Name)
+{
+    <p class="mb-0" lang="it">@Model.ItalianName</p>
+}
+@if (Model.JapaneseName is not null)
+{
+    <p class="mb-0" lang="ja">@Model.JapaneseName</p>
+}
+<p class="text-body-secondary" lang="en">@Model.TypeLine</p>
+@if (Model.Sets.Count > 1)
+{
+    <form asp-action="Details" asp-route-oracleId="@Model.OracleId" method="get" class="mb-4">
+        <label for="set" class="form-label">Espansione</label>
+        <div class="input-group">
+            <select id="set" name="set" class="form-select">
+                <option value="">Tutte (@Model.Sets.Count)</option>
+                @foreach (var set in Model.Sets)
+                {
+                    <option value="@set.Code" selected="@(set.Code == Model.ChosenSet)">@set.Name (@set.Code.ToUpperInvariant())</option>
+                }
+            </select>
+            <button type="submit" class="btn btn-primary">Mostra</button>
+        </div>
+    </form>
+}
+@foreach (var group in Model.Groups)
+{
+    <section class="mb-4">
+        <h2 class="h5">@group.Name (@group.Code.ToUpperInvariant())@(group.ReleasedAt is { } date ? $", {date.Year}" : "")</h2>
+        <div class="printings">
+            @foreach (var printing in group.Printings)
+            {
+                <partial name="_PrintingTile" model="printing" />
+            }
+        </div>
+    </section>
+}
+@if (Model.Pages > 1)
+{
+    <nav class="d-flex align-items-center gap-3" aria-label="Pagine">
+        @if (Model.Page > 1)
+        {
+            <a class="btn btn-outline-primary" asp-action="Details" asp-route-oracleId="@Model.OracleId" asp-route-page="@(Model.Page - 1)">Più recenti</a>
+        }
+        <span>Pagina @Model.Page di @Model.Pages</span>
+        @if (Model.Page < Model.Pages)
+        {
+            <a class="btn btn-outline-primary" asp-action="Details" asp-route-oracleId="@Model.OracleId" asp-route-page="@(Model.Page + 1)">Meno recenti</a>
+        }
+    </nav>
+}
+@section Scripts {
+    <script type="module" src="~/js/images.js" asp-append-version="true"></script>
+}

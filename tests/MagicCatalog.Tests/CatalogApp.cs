@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using MagicCatalog.Web.Catalog;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -9,7 +10,7 @@ using Testcontainers.PostgreSql;
 
 namespace MagicCatalog.Tests;
 
-/// <summary>L'app vera, collegata a un database nuovo del container indicato.</summary>
+/// <summary>L'app vera, collegata a un database nuovo del container indicato e a uno Scryfall finto.</summary>
 public sealed partial class CatalogApp(PostgreSqlContainer postgres) : WebApplicationFactory<Program>
 {
     public string DatabaseName { get; init; } = "test_" + Guid.NewGuid().ToString("N");
@@ -17,10 +18,19 @@ public sealed partial class CatalogApp(PostgreSqlContainer postgres) : WebApplic
     public string Password { get; init; } = "password di prova";
     public string? KeysPath { get; init; }
 
+    /// <summary>Spento nei test: il catalogo si importa quando serve, con <see cref="ImportAsync"/>.</summary>
+    public bool AutoUpdate { get; init; }
+
+    public FakeScryfall Scryfall { get; init; } = new();
+    public TestClock Clock { get; } = new();
+    public DirectoryInfo Images { get; } = Directory.CreateTempSubdirectory("magic-images-");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         var connection = new NpgsqlConnectionStringBuilder(postgres.GetConnectionString());
         builder.UseEnvironment("Production");
+        // Fuori dallo sviluppo i file compressi, che il browser chiede, esistono solo nell'app pubblicata.
+        builder.UseStaticWebAssets();
         builder.UseSetting("Database:Host", connection.Host);
         builder.UseSetting("Database:Port", connection.Port.ToString());
         builder.UseSetting("Database:Name", DatabaseName);
@@ -29,9 +39,28 @@ public sealed partial class CatalogApp(PostgreSqlContainer postgres) : WebApplic
         builder.UseSetting("Login:Username", UserName);
         builder.UseSetting("Login:Password", Password);
         builder.UseSetting("DataProtection:KeysPath", KeysPath);
+        builder.UseSetting("Catalog:AutoUpdate", AutoUpdate.ToString());
+        builder.UseSetting("Images:Path", Images.FullName);
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Clock);
+            services.AddHttpClient(ScryfallClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Scryfall);
+        });
         // Ogni richiesta ricontrolla l'utente nel database, senza aspettare un minuto.
         builder.ConfigureServices(services => services.Configure<SecurityStampValidatorOptions>(
             options => options.ValidationInterval = TimeSpan.Zero));
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        Images.Delete(recursive: true);
+    }
+
+    public async Task<CatalogUpdate?> ImportAsync()
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<CatalogImporter>().RunAsync(CancellationToken.None);
     }
 
     public HttpClient CreateBrowser() =>
