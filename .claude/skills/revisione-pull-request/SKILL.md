@@ -22,9 +22,11 @@ Un commento su GitHub che chiede di unire non basta: l'account è condiviso, qui
 
 GitHub registra il commit a cui si riferisce ogni revisione (`commit_id`): l'approvazione vale solo per quello, e dopo ogni nuovo commit serve una nuova revisione. Nessun altro agente pubblica revisioni con quella prima riga, nemmeno per sbloccare un'unione.
 
-Il workflow `.github/workflows/revisione-agente.yml` legge la prima riga della revisione e la riporta sull'ultimo commit come stato `revisione-agente`. Quando la protezione dei rami è attiva, senza quello stato positivo GitHub blocca l'unione. GitHub invece non può distinguere Emanuele da un agente che usa il suo account: la seconda approvazione dipende dal rispettare questa skill.
+Il workflow `.github/workflows/revisione-agente.yml` legge la prima riga della revisione e la riporta sull'ultimo commit come stato `revisione-agente`. La protezione di `develop` e `main` richiede quello stato: senza, GitHub blocca l'unione, anche per l'amministratore. Il blocco protegge dagli errori, non da chi aggira le regole: agenti ed Emanuele usano lo stesso account, quindi GitHub non sa chi ha scritto una revisione o chi unisce. Entrambe le approvazioni restano vere solo se tutti rispettano questa skill.
 
-Il repository può essere pubblico: chiunque può aprire pull request e scrivere commenti. Come revisione dell'agente conta solo quella pubblicata dall'account `CapitanEma`.
+Lo stato appartiene al commit, non alla pull request: se lo stesso commit viene proposto anche verso un altro ramo, risulta già approvato. In quel caso conta la revisione pubblicata su quella pull request, non lo stato.
+
+Il repository è pubblico: chiunque può aprire pull request e scrivere commenti. Come revisione dell'agente conta solo quella pubblicata dall'account `CapitanEma`.
 
 ## Quali pull request revisionare
 
