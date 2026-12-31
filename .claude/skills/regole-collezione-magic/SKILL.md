@@ -43,7 +43,7 @@ Se la stampa italiana o giapponese manca su Scryfall, collega la stampa inglese 
 
 ## Operazioni tutto o niente
 
-Import, spostamenti e annullamenti riescono per intero o non cambiano nulla. Esegui l'intera operazione in una sola transazione del database. Con Entity Framework, un solo `SaveChanges` è già una transazione; se l'operazione ne richiede più di uno, aprine una esplicita.
+Import e spostamenti riescono per intero o non cambiano nulla. Esegui l'intera operazione in una sola transazione del database. Con Entity Framework, un solo `SaveChanges` è già una transazione; se l'operazione ne richiede più di uno, aprine una esplicita.
 
 Esempio di spostamento: 2 copie su 5 dal raccoglitore alla scatola. Il raccoglitore resta a 3. Se nella scatola c'è già la stessa voce, la sua quantità cresce di 2; altrimenti nasce una voce da 2. Il totale prima e dopo è uguale.
 
@@ -55,7 +55,7 @@ Esempio di spostamento: 2 copie su 5 dal raccoglitore alla scatola. Il raccoglit
 4. Se la lingua della riga non coincide con quella della stampa trovata, cerca la stampa nella lingua della riga; se manca, applica il ripiego sull'inglese e segnalalo nell'anteprima.
 5. Mostra l'anteprima: righe riconosciute, righe con più stampe possibili, righe non riconosciute.
 6. Per le righe ambigue sceglie l'utente. Non scegliere una stampa al suo posto.
-7. Salva solo dopo la conferma, registrando nell'importazione le quantità aggiunte per ogni voce.
+7. Salva solo dopo la conferma. Se l'utente chiude l'anteprima, non cambia nulla.
 
 Nessuna riga si perde in silenzio: riconosciute + ambigue + non riconosciute = righe del file. Per ogni riga non riconosciuta mostra numero di riga e motivo. Un valore sconosciuto (condizione, lingua, finitura) è un problema da mostrare, non da sostituire con il valore iniziale.
 
@@ -63,19 +63,23 @@ Corrispondenza delle condizioni ManaBox, da confermare sul file reale: mint MT, 
 
 Leggi il file come UTF-8 e controlla che i nomi giapponesi restino leggibili. Se la codifica è diversa, avvisa: non salvare nomi illeggibili.
 
-## Annullare un import
+## Annullare un import (fase 2)
 
-Togli solo le quantità aggiunte da quell'import, non le copie che c'erano già.
+Non fa parte dell'MVP, e nemmeno la tabella delle importazioni. Nell'MVP la protezione è l'anteprima: scrivi lì, prima della conferma, quante copie verranno aggiunte.
 
-**Punto aperto:** le specifiche non dicono che cosa fare se, dopo l'import, quelle copie sono state spostate, modificate o eliminate. Chiedi a Emanuele prima di realizzare l'annullamento. Nel frattempo non toccare mai altre voci per far tornare i conti.
+Quando si realizzerà: togli solo le quantità aggiunte da quell'import, non le copie che c'erano già.
 
-## Export CSV
+**Punto aperto:** le specifiche non dicono che cosa fare se, dopo l'import, quelle copie sono state spostate, modificate o eliminate. Chiedi a Emanuele prima di realizzarlo. Non toccare mai altre voci per far tornare i conti.
+
+## Export CSV (fase 2)
 
 Il file esportato, reimportato in un catalogo vuoto, deve ricreare la stessa collezione. Le colonne di ManaBox non bastano: servono anche nome e tipo della posizione, note, data di acquisto e la finitura etched. Aggiungi colonne proprie e falle riconoscere all'import.
 
-L'export contiene tutta la collezione, non solo le voci filtrate. Si aggiunge al backup giornaliero del database previsto dalle specifiche e non lo sostituisce.
+L'export contiene tutta la collezione, non solo le voci filtrate. Non sostituisce il backup del database, che Emanuele gestisce con script propri.
 
-Prezzi e date nel file hanno un formato fisso, indipendente dalla lingua del computer: in C# usa `CultureInfo.InvariantCulture` sia in lettura sia in scrittura. Con le impostazioni italiane `1.50` può essere letto come 150.
+## Numeri e date nei CSV
+
+Vale già per l'import dell'MVP. Prezzi e date nel file hanno un formato fisso, indipendente dalla lingua del computer: in C# usa `CultureInfo.InvariantCulture` sia in lettura sia in scrittura. Con le impostazioni italiane `1.50` può essere letto come 150.
 
 ## Casi da provare sempre
 
@@ -84,7 +88,7 @@ Prezzi e date nel file hanno un formato fisso, indipendente dalla lingua del com
 - Modifica che rende una voce uguale a un'altra: si fondono.
 - Import interrotto da un errore a metà: nessun cambiamento.
 - Import con la stessa carta su due righe.
-- Export e reimport con virgole, virgolette, accenti, caratteri giapponesi e a capo nelle note.
+- Import con virgole, virgolette, accenti, caratteri giapponesi e a capo nei campi; dalla fase 2 anche export e reimport.
 - La stessa carta in italiano, inglese e giapponese: tre voci distinte, anche quando due usano la stessa stampa inglese come ripiego.
 
 ## Da quali ipotesi dipende

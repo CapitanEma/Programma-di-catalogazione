@@ -61,9 +61,11 @@ La collezione contiene carte in queste tre lingue. I codici Scryfall sono `it`, 
 - Con una tastiera giapponese il testo si compone in più passaggi: non avviare la ricerca finché la composizione non è finita (`compositionend`).
 - Non scartare le ricerche brevi in giapponese: un nome può avere pochissimi caratteri.
 
-**Punto aperto:** la documentazione letta non dice se la ricerca trova una carta dal nome stampato in italiano o in giapponese. Va verificato nella prova tecnica per entrambe le lingue. La ricerca per set e numero deve funzionare sempre.
+**Punto aperto:** la documentazione letta non dice se la ricerca trova una carta dal nome stampato in italiano o in giapponese. Va verificato nel passo 2 dell'MVP per entrambe le lingue. La ricerca per set e numero deve funzionare sempre.
 
 ## Prezzi
+
+Il valore stimato (F8) è fase 2. Nell'MVP si verifica solo, con carte reali, quali stampe hanno un prezzo: niente aggiornamento programmato e niente totali. Quando si realizza F8:
 
 - Usa solo i valori in euro: `eur`, `eur_foil`, `eur_etched`, secondo la finitura della voce. Arrivano come testo. Convertili in `decimal` con `CultureInfo.InvariantCulture`, mai in `double`: con le impostazioni italiane il punto può essere letto come separatore delle migliaia.
 - Prezzo assente significa "senza prezzo", mai zero. Non sostituire il prezzo foil con quello normale.
@@ -72,7 +74,7 @@ La collezione contiene carte in queste tre lingue. I codici Scryfall sono `it`, 
 - Non salvare lo storico per carta. Nella fase 2 si salva una riga con il totale per ogni giorno in cui i prezzi vengono aggiornati.
 - Presenta il valore come stima.
 
-**Punto aperto:** la documentazione non dice se le stampe italiane e giapponesi hanno un prezzo. Lo stabilisce la prova tecnica, lingua per lingua. Se manca, le specifiche prevedono di usare il prezzo della stampa inglese e segnalarlo nell'interfaccia: una carta giapponese può valere molto di più o di meno di quella inglese.
+**Punto aperto:** la documentazione non dice se le stampe italiane e giapponesi hanno un prezzo. Lo stabilisce il passo 2 dell'MVP, lingua per lingua. Se manca, le specifiche prevedono di usare il prezzo della stampa inglese e segnalarlo nell'interfaccia: una carta giapponese può valere molto di più o di meno di quella inglese.
 
 ## Immagini
 

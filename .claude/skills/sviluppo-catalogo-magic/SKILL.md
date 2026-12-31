@@ -14,7 +14,19 @@ Le [specifiche tecniche](https://claude.ai/artifact/EhHe89btwLXRtVsiwKKgwy) dico
 3. Controlla "Scelte e ipotesi" e "Rischi e punti aperti". Se il lavoro dipende da un'ipotesi non confermata e cambiare idea dopo costerebbe molto, chiedi. Altrimenti procedi e dichiara l'ipotesi nella consegna.
 4. Leggi anche `regole-collezione-magic` se tocchi copie, posizioni, import o export, e `dati-scryfall-magic` se tocchi ricerca, immagini o prezzi.
 
-La prova tecnica viene prima della fase 1: ricerca in italiano e in giapponese, prezzi delle stampe italiane e giapponesi, un import di esempio, l'avvio con Docker e l'accesso dal telefono, con carte reali. La parte su Docker e telefono dipende da I7.
+## Prima l'MVP
+
+La fase 1 è l'MVP e ha la precedenza su tutto. Si costruisce in quest'ordine, un passo alla volta:
+
+1. **Base:** progetto MVC, PostgreSQL, Docker Compose, login con un solo utente.
+2. **Ricerca (F1):** collegamento a Scryfall. Qui si verificano con carte reali nomi e prezzi in italiano e giapponese.
+3. **Copie e posizioni (F2, F3, F5).**
+4. **Consultazione (F4):** elenco e filtri.
+5. **Import CSV (F6).**
+
+Export, valore stimato, completamento dei set, lista dei desideri e annullamento di un import sono fase 2; la fotocamera è fase 3. Non preparare tabelle, schermate o codice per le fasi successive mentre lavori all'MVP.
+
+Fuori dal progetto: uso senza collegamento al server (niente copie locali né service worker) e backup del database, che Emanuele gestisce con script propri. Non aggiungerli.
 
 ## Tecnologie
 
@@ -30,7 +42,13 @@ La prova tecnica viene prima della fase 1: ricerca in italiano e in giapponese, 
 
 Non sostituire una di queste scelte e non aggiungere un framework JavaScript senza l'accordo di Emanuele. Per ogni altra dipendenza spiega nella consegna perché serve. I costi di mantenimento devono restare il più possibile vicini a zero: non introdurre servizi a pagamento.
 
-**Punto aperto (I7):** non è deciso dove girano app e database. Le specifiche propongono il computer di Emanuele con Docker. Finché non è confermato, non scrivere codice che funzioni solo lì: indirizzi, percorsi e credenziali arrivano dalla configurazione.
+## Dove gira
+
+App e database girano su un server in rete locale. Dall'esterno ci si collega con una VPN, che si configura fuori dall'app: il codice non deve conoscerla. Il sistema operativo del server non è indicato, quindi non usare percorsi o comandi validi per un solo sistema. Indirizzi, porte e credenziali arrivano dalla configurazione.
+
+- Nell'MVP l'app usa HTTP. Non forzare il reindirizzamento a HTTPS e non impostare i cookie come solo HTTPS, altrimenti il login non funziona. HTTPS si potrà aggiungere sul server.
+- I dati di PostgreSQL e le chiavi di Data Protection di ASP.NET Core stanno in volumi Docker. Senza il secondo volume, ricreare il container disconnette l'utente.
+- La porta di PostgreSQL non va aperta a tutta la rete se non serve.
 
 ## Struttura del codice
 
@@ -45,7 +63,7 @@ Non sostituire una di queste scelte e non aggiungere un framework JavaScript sen
 ## Accesso e sicurezza
 
 - Il login è richiesto per tutta l'app in modo predefinito; si apre solo ciò che serve per accedere. Non affidarti al ricordarti `[Authorize]` su ogni controller.
-- La registrazione di nuovi utenti è disattivata e l'app non è esposta su internet.
+- La registrazione di nuovi utenti è disattivata e l'app non è esposta su internet: si raggiunge solo dalla rete locale e tramite VPN.
 - Ogni richiesta che modifica dati usa POST e il token antifalsificazione, anche quando parte da JavaScript.
 - I testi da CSV e Scryfall non passano da `Html.Raw`.
 - Nessuna password o chiave nel repository, nemmeno in `appsettings.json` o nel file di Docker Compose. Aggiungi un file di esempio senza valori veri.
@@ -81,7 +99,7 @@ Non sostituire una di queste scelte e non aggiungere un framework JavaScript sen
 - [ ] La compilazione non dà avvisi nuovi e tutti i test passano.
 - [ ] Le migrazioni si applicano sia a un database vuoto sia a quello della versione precedente.
 - [ ] L'hai provata nell'app avviata, anche con schermo largo 360 pixel.
-- [ ] Gli errori possibili (database non raggiungibile, Scryfall fermo, dati non validi) mostrano un messaggio in italiano.
+- [ ] Gli errori possibili (server o database non raggiungibile, Scryfall fermo, dati non validi) mostrano un messaggio in italiano.
 - [ ] Per filtri ed elenchi: risposta entro 1 secondo con 20.000 voci di prova.
 
 ## Consegna
