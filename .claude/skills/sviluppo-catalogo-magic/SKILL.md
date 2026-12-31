@@ -14,22 +14,41 @@ Le [specifiche tecniche](https://claude.ai/artifact/EhHe89btwLXRtVsiwKKgwy) dico
 3. Controlla "Scelte e ipotesi" e "Rischi e punti aperti". Se il lavoro dipende da un'ipotesi non confermata e cambiare idea dopo costerebbe molto, chiedi. Altrimenti procedi e dichiara l'ipotesi nella consegna.
 4. Leggi anche `regole-collezione-magic` se tocchi copie, posizioni, import o export, e `dati-scryfall-magic` se tocchi ricerca, immagini o prezzi.
 
-La prova tecnica viene prima della fase 1: ricerca in italiano e in giapponese, prezzi delle stampe italiane e giapponesi e un import di esempio, con carte reali.
+La prova tecnica viene prima della fase 1: ricerca in italiano e in giapponese, prezzi delle stampe italiane e giapponesi, un import di esempio, l'avvio con Docker e l'accesso dal telefono, con carte reali. La parte su Docker e telefono dipende da I7.
 
 ## Tecnologie
 
-TypeScript strict, React con Vite (PWA), Supabase (Postgres), IndexedDB per la copia locale, Vitest e Playwright. Sono le scelte proposte nelle specifiche. Non aggiungere un'alternativa a una di queste senza l'accordo di Emanuele. Per ogni altra dipendenza spiega nella consegna perché serve.
+| Parte | Scelta | Stato |
+| --- | --- | --- |
+| Framework | ASP.NET Core MVC su .NET 10, C# | MVC e ASP.NET Core scelti da Emanuele |
+| Interfaccia | View Razor con Bootstrap 5, JavaScript essenziale in moduli | Bootstrap scelto da Emanuele |
+| Database | PostgreSQL 18 | PostgreSQL scelto da Emanuele |
+| Accesso ai dati | Entity Framework Core con Npgsql | Proposta |
+| Login | ASP.NET Core Identity | Proposta |
+| Avvio | Docker Compose, con app e database | Proposta |
+| Test | xUnit e Playwright | Proposta |
 
-L'hosting non era ancora deciso quando questa skill è stata scritta: controlla le specifiche.
+Non sostituire una di queste scelte e non aggiungere un framework JavaScript senza l'accordo di Emanuele. Per ogni altra dipendenza spiega nella consegna perché serve. I costi di mantenimento devono restare il più possibile vicini a zero: non introdurre servizi a pagamento.
+
+**Punto aperto (I7):** non è deciso dove girano app e database. Le specifiche propongono il computer di Emanuele con Docker. Finché non è confermato, non scrivere codice che funzioni solo lì: indirizzi, percorsi e credenziali arrivano dalla configurazione.
 
 ## Struttura del codice
 
-- **Dominio:** somma delle copie, spostamenti, import e valore stanno in moduli che non importano né React né Supabase. Così si provano senza interfaccia e senza rete.
-- **Scryfall:** tutte le chiamate passano da un unico modulo.
-- **Database:** lo schema cambia solo con una migrazione versionata nel repository, mai a mano dal pannello di Supabase. Non modificare una migrazione già applicata: aggiungine una nuova.
-- **Accesso:** ogni tabella con dati della collezione ha la Row Level Security attiva e regole che richiedono il login. Nascondere un dato nell'interfaccia non lo protegge.
-- **Segreti:** nessuna chiave privata nel repository o nel codice inviato al browser. La chiave `service_role` di Supabase ignora le regole di accesso, quindi si usa solo nelle funzioni lato server.
-- **Senza rete:** l'app è in sola lettura. Disattiva i comandi di modifica e spiega il motivo; non accodare modifiche da inviare dopo.
+- **Model:** le regole di dominio (somma delle copie, spostamenti, import, valore) stanno in un progetto C# separato, che non dipende da ASP.NET Core né da Entity Framework. Così si provano senza interfaccia e senza database.
+- **Controller:** ricevono la richiesta, chiamano i servizi e scelgono la View. Niente regole di dominio e niente query.
+- **View:** ricevono un ViewModel già pronto e non accedono al database. Non passare alle View le entità di Entity Framework.
+- **Scryfall:** tutte le chiamate passano da un unico servizio sul server. Il browser scarica da Scryfall solo le immagini.
+- **Database:** lo schema cambia solo con migrazioni di Entity Framework versionate nel repository, mai a mano. Non modificare una migrazione già unita a `develop`: aggiungine una nuova. Rileggi il codice generato: rinominare una proprietà può diventare un'eliminazione con perdita di dati.
+- **File dell'interfaccia:** Bootstrap, stili e script sono serviti dall'app, non da siti esterni.
+- **JavaScript:** solo per ricerca, filtri e anteprima dell'import. Le regole di dominio restano in C#: non riscriverle nel browser.
+
+## Accesso e sicurezza
+
+- Il login è richiesto per tutta l'app in modo predefinito; si apre solo ciò che serve per accedere. Non affidarti al ricordarti `[Authorize]` su ogni controller.
+- La registrazione di nuovi utenti è disattivata e l'app non è esposta su internet.
+- Ogni richiesta che modifica dati usa POST e il token antifalsificazione, anche quando parte da JavaScript.
+- I testi da CSV e Scryfall non passano da `Html.Raw`.
+- Nessuna password o chiave nel repository, nemmeno in `appsettings.json` o nel file di Docker Compose. Aggiungi un file di esempio senza valori veri.
 
 ## Lingua
 
@@ -39,18 +58,19 @@ L'hosting non era ancora deciso quando questa skill è stata scritta: controlla 
 
 | Specifiche | Codice |
 | --- | --- |
-| Stampa | `printing` |
-| Voce di collezione | `collectionEntry` |
-| Posizione | `location` |
-| Importazione | `importBatch` |
-| Desiderio | `wish` |
-| Finitura | `finish` |
-| Condizione | `condition` |
+| Stampa | `Printing` |
+| Voce di collezione | `CollectionEntry` |
+| Posizione | `Location` |
+| Importazione | `ImportBatch` |
+| Desiderio | `Wish` |
+| Finitura | `Finish` |
+| Condizione | `Condition` |
 
 ## Test
 
 - Ogni funzione ha almeno un test sul proprio criterio di accettazione, con il codice nel nome: `F3: spostare 2 copie su 5 ne lascia 3`.
-- Logica di dominio con Vitest, percorsi principali con Playwright.
+- Logica di dominio con xUnit, percorsi principali con Playwright.
+- Vincoli, transazioni e query si provano su PostgreSQL vero, non sul database in memoria di Entity Framework, che non applica le stesse regole.
 - I test usano risposte Scryfall salvate nel repository, mai il servizio reale.
 - Quando correggi un errore, scrivi prima il test che lo riproduce.
 - Non disattivare e non indebolire un test per farlo passare.
@@ -58,9 +78,10 @@ L'hosting non era ancora deciso quando questa skill è stata scritta: controlla 
 ## Quando una funzione è finita
 
 - [ ] Il criterio di accettazione è verificato da un test.
-- [ ] Test, controllo dei tipi e lint passano.
+- [ ] La compilazione non dà avvisi nuovi e tutti i test passano.
+- [ ] Le migrazioni si applicano sia a un database vuoto sia a quello della versione precedente.
 - [ ] L'hai provata nell'app avviata, anche con schermo largo 360 pixel.
-- [ ] Gli errori possibili (rete assente, Scryfall fermo, dati non validi) mostrano un messaggio in italiano.
+- [ ] Gli errori possibili (database non raggiungibile, Scryfall fermo, dati non validi) mostrano un messaggio in italiano.
 - [ ] Per filtri ed elenchi: risposta entro 1 secondo con 20.000 voci di prova.
 
 ## Consegna

@@ -5,11 +5,13 @@ description: Come usare Scryfall nel catalogo Magic. Usala quando il lavoro tocc
 
 # Dati Scryfall
 
-Scryfall è l'unica fonte esterna di carte, immagini e prezzi. Limiti e campi qui sotto vengono dalla documentazione letta il 30 dicembre 2026: ricontrolla la pagina collegata prima di cambiare il modulo.
+Scryfall è l'unica fonte esterna di carte, immagini e prezzi. Limiti e campi qui sotto vengono dalla documentazione letta il 30 dicembre 2026: ricontrolla la pagina collegata prima di cambiare il servizio.
 
-## Un solo modulo
+## Un solo servizio
 
-Ogni chiamata passa dal modulo Scryfall, che gestisce coda, cache ed errori. Nessun componente chiama `api.scryfall.com` da solo: i limiti valgono per tutta l'app, quindi due code separate li superano.
+Ogni chiamata passa dal servizio Scryfall sul server, che gestisce coda, cache ed errori. Controller, View e JavaScript non chiamano mai `api.scryfall.com`: il browser scarica solo le immagini.
+
+I limiti valgono per tutta l'app, quindi la coda è una sola, condivisa da ricerche, import e aggiornamento dei prezzi. In ASP.NET Core registrala come singleton: un client HTTP tipizzato viene ricreato a ogni uso e, da solo, non ricorda le chiamate precedenti.
 
 ## Limiti
 
@@ -24,7 +26,7 @@ Fonte: [limiti di Scryfall](https://scryfall.com/docs/api/rate-limits).
 - Dopo un errore 429 ferma tutta la coda per almeno 30 secondi. Insistere può portare al blocco permanente.
 - Conserva i dati scaricati per almeno 24 ore.
 - Durante la digitazione aspetta una breve pausa prima di cercare e ignora le risposte di ricerche superate.
-- Le chiamate dal server dichiarano `User-Agent` con nome e versione dell'app e un `Accept` ([requisiti](https://scryfall.com/docs/faqs/i-m-having-trouble-accessing-the-scryfall-api-or-i-m-blocked-17)). Non inserire l'email o altri dati personali di Emanuele.
+- Tutte le chiamate dichiarano `User-Agent` con nome e versione dell'app e un `Accept` ([requisiti](https://scryfall.com/docs/faqs/i-m-having-trouble-accessing-the-scryfall-api-or-i-m-blocked-17)). Non inserire l'email o altri dati personali di Emanuele.
 
 ## Quale chiamata usare
 
@@ -63,11 +65,11 @@ La collezione contiene carte in queste tre lingue. I codici Scryfall sono `it`, 
 
 ## Prezzi
 
-- Usa solo i valori in euro: `eur`, `eur_foil`, `eur_etched`, secondo la finitura della voce. Arrivano come testo. Per i calcoli usa centesimi interi, non numeri decimali.
+- Usa solo i valori in euro: `eur`, `eur_foil`, `eur_etched`, secondo la finitura della voce. Arrivano come testo. Convertili in `decimal` con `CultureInfo.InvariantCulture`, mai in `double`: con le impostazioni italiane il punto può essere letto come separatore delle migliaia.
 - Prezzo assente significa "senza prezzo", mai zero. Non sostituire il prezzo foil con quello normale.
-- Cambiano una volta al giorno: un solo aggiornamento giornaliero, a gruppi di 75.
+- Cambiano una volta al giorno: aggiornali all'avvio se hanno più di 24 ore, poi una volta al giorno, a gruppi di 75. L'aggiornamento gira in background e non blocca l'avvio dell'app.
 - Mostra sempre la data del prezzo e, accanto ai totali, quante carte non hanno un prezzo.
-- Non salvare lo storico per carta. Nella fase 2 si salva una riga al giorno con il totale.
+- Non salvare lo storico per carta. Nella fase 2 si salva una riga con il totale per ogni giorno in cui i prezzi vengono aggiornati.
 - Presenta il valore come stima.
 
 **Punto aperto:** la documentazione non dice se le stampe italiane e giapponesi hanno un prezzo. Lo stabilisce la prova tecnica, lingua per lingua. Se manca, le specifiche prevedono di usare il prezzo della stampa inglese e segnalarlo nell'interfaccia: una carta giapponese può valere molto di più o di meno di quella inglese.

@@ -16,9 +16,11 @@ La **stampa** descrive una carta pubblicata (set, numero, lingua, immagini, prez
 Solo se coincidono **tutti** questi campi: stampa, finitura, condizione, lingua, posizione, note, prezzo di acquisto, data di acquisto.
 
 - Se coincidono, si somma la quantità. Se uno è diverso, è un'altra voce.
-- Due campi vuoti coincidono. In Postgres un vincolo di unicità normale considera diversi due `NULL`: usa `NULLS NOT DISTINCT` o un valore equivalente, altrimenti nascono doppioni.
+- Due campi vuoti coincidono. In Postgres un vincolo di unicità normale considera diversi due `NULL`: usa `NULLS NOT DISTINCT` (con Npgsql, `AreNullsDistinct(false)` sull'indice), altrimenti nascono doppioni.
 - La regola vale ovunque: aggiunta, modifica, spostamento, import. Scrivila in un solo punto.
 - Il vincolo deve esistere anche nel database.
+- Le note fanno parte del confronto, ma un indice PostgreSQL rifiuta valori troppo lunghi: fissa una lunghezza massima e avvisa l'utente quando la supera.
+- Tratta note vuote e note assenti come lo stesso valore.
 
 ## Valori ammessi
 
@@ -41,7 +43,7 @@ Se la stampa italiana o giapponese manca su Scryfall, collega la stampa inglese 
 
 ## Operazioni tutto o niente
 
-Import, spostamenti e annullamenti riescono per intero o non cambiano nulla. Più chiamate separate dal browser non lo garantiscono: esegui l'operazione in una sola transazione, per esempio con una funzione Postgres.
+Import, spostamenti e annullamenti riescono per intero o non cambiano nulla. Esegui l'intera operazione in una sola transazione del database. Con Entity Framework, un solo `SaveChanges` è già una transazione; se l'operazione ne richiede più di uno, aprine una esplicita.
 
 Esempio di spostamento: 2 copie su 5 dal raccoglitore alla scatola. Il raccoglitore resta a 3. Se nella scatola c'è già la stessa voce, la sua quantità cresce di 2; altrimenti nasce una voce da 2. Il totale prima e dopo è uguale.
 
@@ -71,7 +73,9 @@ Togli solo le quantità aggiunte da quell'import, non le copie che c'erano già.
 
 Il file esportato, reimportato in un catalogo vuoto, deve ricreare la stessa collezione. Le colonne di ManaBox non bastano: servono anche nome e tipo della posizione, note, data di acquisto e la finitura etched. Aggiungi colonne proprie e falle riconoscere all'import.
 
-L'export è anche il backup, perché il piano gratuito di Supabase non ne include uno: deve contenere tutta la collezione, non solo le voci filtrate.
+L'export contiene tutta la collezione, non solo le voci filtrate. Si aggiunge al backup giornaliero del database previsto dalle specifiche e non lo sostituisce.
+
+Prezzi e date nel file hanno un formato fisso, indipendente dalla lingua del computer: in C# usa `CultureInfo.InvariantCulture` sia in lettura sia in scrittura. Con le impostazioni italiane `1.50` può essere letto come 150.
 
 ## Casi da provare sempre
 
