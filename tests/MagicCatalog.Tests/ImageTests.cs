@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 
 namespace MagicCatalog.Tests;
@@ -30,7 +31,8 @@ public class ImageTests(PostgresFixture postgres)
     [Fact(DisplayName = "Immagini: se Scryfall ne pubblica una nuova si riscarica e sostituisce la vecchia")]
     public async Task NewAddressIsDownloadedAgain()
     {
-        await using var app = new CatalogApp(postgres.Container);
+        // Rinnovando il cookie ASP.NET Core vieta di conservare la risposta: qui falserebbe il controllo.
+        await using var app = new CatalogApp(postgres.Container) { SessionCheckInterval = TimeSpan.FromHours(1) };
         var client = await StartAsync(app);
         var path = $"/immagini/{Id(app, "m10", "146", "it")}/0/Small";
         await client.GetAsync(path, Cancel);
@@ -45,10 +47,13 @@ public class ImageTests(PostgresFixture postgres)
         app.Scryfall.Failure = HttpStatusCode.NotFound;
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path, Cancel)).StatusCode);
         Assert.Equal(before, Assert.Single(Files(app)));
+        // Il browser non deve conservarla al posto di quella nuova.
+        Assert.True((await client.GetAsync(path, Cancel)).Headers.CacheControl?.NoCache);
 
         app.Scryfall.Failure = null;
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path, Cancel)).StatusCode);
         Assert.NotEqual(before, Assert.Single(Files(app)));
+        Assert.True((await client.GetAsync(path, Cancel)).Headers.CacheControl?.MaxAge > TimeSpan.FromDays(1));
     }
 
     [Fact(DisplayName = "Immagini: se il download non riesce la ricerca continua a funzionare e non resta alcun file")]
@@ -81,6 +86,45 @@ public class ImageTests(PostgresFixture postgres)
         }
 
         Assert.Equal(requests, app.Scryfall.Requests.Count);
+    }
+
+    [Fact(DisplayName = "Immagini: se Scryfall non risponde solo la prima aspetta, le altre rinunciano subito")]
+    public async Task SilentScryfallBlocksOnlyOnce()
+    {
+        await using var app = new CatalogApp(postgres.Container);
+        var client = await StartAsync(app);
+        app.Scryfall.Silent = true;
+
+        var time = Stopwatch.StartNew();
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/immagini/{Id(app, "m10", "146", "it")}/0/Small", Cancel)).StatusCode);
+        Assert.InRange(time.Elapsed.TotalSeconds, 0, 10);
+
+        time.Restart();
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/immagini/{Id(app, "m10", "146", "en")}/0/Small", Cancel)).StatusCode);
+        Assert.InRange(time.Elapsed.TotalSeconds, 0, 2);
+    }
+
+    [Fact(DisplayName = "Immagini: se è il browser a rinunciare, le altre immagini si scaricano ancora")]
+    public async Task CancelledRequestDoesNotPause()
+    {
+        await using var app = new CatalogApp(postgres.Container);
+        var client = await StartAsync(app);
+        app.Scryfall.Silent = true;
+        using var leave = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var request = client.GetAsync($"/immagini/{Id(app, "m10", "146", "it")}/0/Small", leave.Token);
+        while (!app.Scryfall.ImageRequests.Any())
+        {
+            await Task.Delay(20, Cancel);
+        }
+
+        await leave.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+        app.Scryfall.Silent = false;
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/immagini/{Id(app, "m10", "146", "en")}/0/Small", Cancel)).StatusCode);
     }
 
     private static async Task<HttpClient> StartAsync(CatalogApp app)

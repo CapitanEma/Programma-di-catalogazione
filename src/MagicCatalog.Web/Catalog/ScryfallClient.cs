@@ -22,7 +22,11 @@ public sealed class ScryfallClient(IHttpClientFactory clients, TimeProvider time
         new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ApiTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan StallTimeout = TimeSpan.FromMinutes(2);
+
+    // Breve: le immagini in attesa occupano le connessioni del browser e rallentano il resto dell'app.
+    private static readonly TimeSpan ImageTimeout = TimeSpan.FromSeconds(5);
 
     private readonly SemaphoreSlim _imageSlots = new(8);
     private DateTimeOffset _pausedUntil;
@@ -31,13 +35,13 @@ public sealed class ScryfallClient(IHttpClientFactory clients, TimeProvider time
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version!.ToString(2);
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"MagicCatalog/{version}");
-        // Il file del catalogo si legge a flusso: questo limite riguarda solo l'inizio della risposta.
-        client.Timeout = TimeSpan.FromSeconds(30);
+        // I limiti di tempo li decide ogni richiesta.
+        client.Timeout = Timeout.InfiniteTimeSpan;
     }
 
     public async Task<BulkFile> GetAllCardsFileAsync(CancellationToken cancel)
     {
-        using var response = await SendAsync(new Uri("https://api.scryfall.com/bulk-data"), "application/json", cancel);
+        using var response = await SendAsync(new Uri("https://api.scryfall.com/bulk-data"), "application/json", ApiTimeout, cancel);
         var list = await response.Content.ReadFromJsonAsync<BulkList>(Json, cancel);
         var file = list?.Data.SingleOrDefault(item => item.Type == "all_cards");
         return file?.JsonlDownloadUri is { } address
@@ -49,7 +53,7 @@ public sealed class ScryfallClient(IHttpClientFactory clients, TimeProvider time
     public async IAsyncEnumerable<ScryfallCard> ReadCardsAsync(
         BulkFile file, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancel)
     {
-        using var response = await SendAsync(FileAddress(file.JsonlDownloadUri), "*/*", cancel);
+        using var response = await SendAsync(FileAddress(file.JsonlDownloadUri), "*/*", ApiTimeout, cancel);
         await using var download = new CountingStream(await response.Content.ReadAsStreamAsync(cancel), StallTimeout);
         await using var content = new GZipStream(download, CompressionMode.Decompress);
         await foreach (var card in JsonSerializer.DeserializeAsyncEnumerable<ScryfallCard>(
@@ -73,9 +77,9 @@ public sealed class ScryfallClient(IHttpClientFactory clients, TimeProvider time
         await _imageSlots.WaitAsync(cancel);
         try
         {
+            using var response = await SendAsync(FileAddress(address), "image/jpeg", ImageTimeout, cancel);
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            limit.CancelAfter(Pause);
-            using var response = await SendAsync(FileAddress(address), "image/jpeg", limit.Token);
+            limit.CancelAfter(ImageTimeout);
             var bytes = await response.Content.ReadAsByteArrayAsync(limit.Token);
             return response.Content.Headers.ContentType?.MediaType == "image/jpeg" && bytes.Length > 0
                 ? bytes
@@ -84,7 +88,7 @@ public sealed class ScryfallClient(IHttpClientFactory clients, TimeProvider time
         catch (Exception error) when (!cancel.IsCancellationRequested
             && error is OperationCanceledException or HttpRequestException or IOException)
         {
-            throw new ScryfallException("Scryfall non risponde.", error);
+            throw NotResponding(error);
         }
         finally
         {
@@ -99,7 +103,10 @@ public sealed class ScryfallClient(IHttpClientFactory clients, TimeProvider time
             ? uri
             : throw new ScryfallException("L'indirizzo del file non è di Scryfall.");
 
-    private async Task<HttpResponseMessage> SendAsync(Uri address, string accept, CancellationToken cancel)
+    /// <param name="timeout">Attesa massima per l'inizio della risposta, non per il contenuto.</param>
+    /// <param name="cancel">Annullamento chiesto da chi chiama: non è un problema di Scryfall e non fa scattare la pausa.</param>
+    private async Task<HttpResponseMessage> SendAsync(
+        Uri address, string accept, TimeSpan timeout, CancellationToken cancel)
     {
         if (time.GetUtcNow() < _pausedUntil)
         {
@@ -108,18 +115,18 @@ public sealed class ScryfallClient(IHttpClientFactory clients, TimeProvider time
 
         using var request = new HttpRequestMessage(HttpMethod.Get, address);
         request.Headers.Accept.ParseAdd(accept);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(timeout);
         HttpResponseMessage response;
         try
         {
             response = await clients.CreateClient(HttpClientName)
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token);
         }
-        catch (Exception error) when (error is HttpRequestException
-            || (error is OperationCanceledException && !cancel.IsCancellationRequested))
+        catch (Exception error) when (!cancel.IsCancellationRequested
+            && error is OperationCanceledException or HttpRequestException)
         {
-            // Senza pausa ogni immagine della pagina aspetterebbe da sola lo stesso errore.
-            _pausedUntil = time.GetUtcNow() + Pause;
-            throw new ScryfallException("Scryfall non risponde.", error);
+            throw NotResponding(error);
         }
 
         if (response.IsSuccessStatusCode)
@@ -138,6 +145,13 @@ public sealed class ScryfallClient(IHttpClientFactory clients, TimeProvider time
 
             throw new ScryfallException($"Scryfall ha risposto con l'errore {(int)response.StatusCode}.");
         }
+    }
+
+    /// <summary>Senza pausa ogni immagine della pagina aspetterebbe da sola lo stesso errore.</summary>
+    private ScryfallException NotResponding(Exception error)
+    {
+        _pausedUntil = time.GetUtcNow() + Pause;
+        return new ScryfallException("Scryfall non risponde.", error);
     }
 
     private sealed record BulkList(BulkItem[] Data);

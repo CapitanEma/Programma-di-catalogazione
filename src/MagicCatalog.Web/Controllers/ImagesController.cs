@@ -9,12 +9,12 @@ public class ImagesController(ImageStore images) : Controller
     [HttpGet("immagini/{id:guid}/{face:int}/{size}")]
     public async Task<IActionResult> Get(Guid id, int face, ImageSize size, CancellationToken cancel)
     {
-        if (!ModelState.IsValid || await images.GetPathAsync(id, face, size, cancel) is not { } path)
+        if (!ModelState.IsValid || await images.GetAsync(id, face, size, cancel) is not { } image)
         {
             return NotFound();
         }
 
-        Response.Headers.CacheControl = "private, max-age=2592000";
-        return PhysicalFile(path, "image/jpeg");
+        Response.Headers.CacheControl = image.IsCurrent ? "private, max-age=2592000" : "no-cache";
+        return PhysicalFile(image.Path, "image/jpeg");
     }
 }

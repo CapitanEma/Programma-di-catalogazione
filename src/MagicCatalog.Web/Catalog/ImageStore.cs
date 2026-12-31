@@ -11,6 +11,9 @@ public enum ImageSize
     Normal,
 }
 
+/// <param name="IsCurrent">Falso se è un'immagine superata, usata perché la nuova non si riesce a scaricare.</param>
+public sealed record StoredImage(string Path, bool IsCurrent);
+
 /// <summary>Immagini delle carte sul disco del server: si scaricano la prima volta che servono.</summary>
 public sealed class ImageStore(
     CatalogDbContext database, ScryfallClient scryfall, IConfiguration configuration, ILogger<ImageStore> logger)
@@ -19,8 +22,8 @@ public sealed class ImageStore(
     public static string Version(string address) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(address)))[..12];
 
-    /// <summary>Percorso del file, oppure null se l'immagine non esiste o non si riesce a scaricarla.</summary>
-    public async Task<string?> GetPathAsync(Guid printingId, int face, ImageSize size, CancellationToken cancel)
+    /// <summary>File sul disco, oppure null se l'immagine non esiste o non si riesce a scaricarla.</summary>
+    public async Task<StoredImage?> GetAsync(Guid printingId, int face, ImageSize size, CancellationToken cancel)
     {
         var printing = await database.Printings.Where(row => row.Id == printingId)
             .Select(row => new { row.ImageStatus, Addresses = size == ImageSize.Small ? row.SmallImages : row.NormalImages })
@@ -38,7 +41,7 @@ public sealed class ImageStore(
         var path = Path.Combine(folder, $"{prefix}{Version(address)}.jpg");
         if (File.Exists(path))
         {
-            return path;
+            return new StoredImage(path, IsCurrent: true);
         }
 
         try
@@ -61,13 +64,15 @@ public sealed class ImageStore(
                 File.Delete(old);
             }
 
-            return path;
+            return new StoredImage(path, IsCurrent: true);
         }
         catch (Exception error) when (error is ScryfallException or IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(error, "Immagine {Address} non disponibile.", address);
             // Meglio l'immagine precedente di nessuna.
-            return Directory.Exists(folder) ? Directory.EnumerateFiles(folder, prefix + "*.jpg").FirstOrDefault() : null;
+            return Directory.Exists(folder) && Directory.EnumerateFiles(folder, prefix + "*.jpg").FirstOrDefault() is { } old
+                ? new StoredImage(old, IsCurrent: false)
+                : null;
         }
     }
 

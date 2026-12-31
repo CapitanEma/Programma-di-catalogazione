@@ -23,7 +23,9 @@ public sealed partial class CatalogSearch(CatalogDbContext database)
         query = query?.Replace("\0", "").Trim() ?? "";
         if (query.Length > SearchViewModel.MaxQueryLength)
         {
-            query = query[..SearchViewModel.MaxQueryLength];
+            // Un'emoji occupa due posti: tagliata a metà non sarebbe più un testo valido.
+            var end = SearchViewModel.MaxQueryLength;
+            query = query[..(char.IsHighSurrogate(query[end - 1]) ? end - 1 : end)];
         }
 
         var cards = await FindCardsAsync(query, cancel);

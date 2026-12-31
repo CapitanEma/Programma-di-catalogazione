@@ -215,6 +215,36 @@ public class CatalogImportTests(PostgresFixture postgres)
         Assert.Contains("L'importazione del catalogo non è riuscita: Scryfall ha risposto con l'errore 500.", html);
     }
 
+    [Fact(DisplayName = "F1: una carta uscita in molte espansioni si sfoglia a pagine, senza perderne nessuna")]
+    public async Task ManySetsArePaged()
+    {
+        await using var app = new CatalogApp(postgres.Container);
+        var bolt = app.Scryfall.Card("m10", "146", "en");
+        app.Scryfall.Cards.Clear();
+        for (var set = 1; set <= 25; set++)
+        {
+            var copy = bolt.DeepClone().AsObject();
+            copy["id"] = Guid.NewGuid().ToString();
+            copy["set"] = $"t{set:00}";
+            app.Scryfall.Cards.Add(copy);
+        }
+
+        await app.ImportAsync();
+        var client = app.CreateBrowser();
+        await app.LoginAsync(client);
+        var address = $"/carte/{bolt["oracle_id"]}";
+
+        var first = await CatalogApp.ReadAsync(await client.GetAsync(address, Cancel));
+        var second = await CatalogApp.ReadAsync(await client.GetAsync(address + "?page=2", Cancel));
+
+        Assert.Contains("Pagina 1 di 2", first);
+        Assert.Contains($"href=\"{address}?page=2\"", first);
+        Assert.Contains($"href=\"{address}?page=1\"", second);
+        Assert.Equal(20, first.Split("<section").Length - 1);
+        Assert.Equal(5, second.Split("<section").Length - 1);
+        Assert.All(Enumerable.Range(1, 25), set => Assert.Contains($"T{set:00} n. 146</span>", first + second));
+    }
+
     private static void NextDay(CatalogApp app) => app.Scryfall.UpdatedAt = app.Scryfall.UpdatedAt.AddDays(1);
 
     private static async Task WaitForUpdatesAsync(CatalogApp app, int count)

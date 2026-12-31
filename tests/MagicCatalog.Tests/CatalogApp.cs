@@ -18,6 +18,9 @@ public sealed partial class CatalogApp(PostgreSqlContainer postgres) : WebApplic
     public string Password { get; init; } = "password di prova";
     public string? KeysPath { get; init; }
 
+    /// <summary>Zero: ogni richiesta ricontrolla l'utente nel database, senza aspettare un minuto.</summary>
+    public TimeSpan SessionCheckInterval { get; init; } = TimeSpan.Zero;
+
     /// <summary>Spento nei test: il catalogo si importa quando serve, con <see cref="ImportAsync"/>.</summary>
     public bool AutoUpdate { get; init; }
 
@@ -46,9 +49,8 @@ public sealed partial class CatalogApp(PostgreSqlContainer postgres) : WebApplic
             services.AddSingleton<TimeProvider>(Clock);
             services.AddHttpClient(ScryfallClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Scryfall);
         });
-        // Ogni richiesta ricontrolla l'utente nel database, senza aspettare un minuto.
         builder.ConfigureServices(services => services.Configure<SecurityStampValidatorOptions>(
-            options => options.ValidationInterval = TimeSpan.Zero));
+            options => options.ValidationInterval = SessionCheckInterval));
     }
 
     public override async ValueTask DisposeAsync()

@@ -26,6 +26,9 @@ public sealed class FakeScryfall : HttpMessageHandler
     /// <summary>Se impostato, ogni richiesta riceve questo errore.</summary>
     public HttpStatusCode? Failure { get; set; }
 
+    /// <summary>Se vero, accetta le richieste ma non risponde mai.</summary>
+    public bool Silent { get; set; }
+
     /// <summary>Quanta parte del file del catalogo arriva davvero.</summary>
     public double DeliveredShare { get; set; } = 1;
 
@@ -35,12 +38,17 @@ public sealed class FakeScryfall : HttpMessageHandler
     public JsonObject Card(string set, string number, string language) => Cards.Single(card =>
         (string?)card["set"] == set && (string?)card["collector_number"] == number && (string?)card["lang"] == language);
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
     {
         Requests.Enqueue(request);
+        if (Silent)
+        {
+            await Task.Delay(Timeout.Infinite, cancel);
+        }
+
         if (Failure is { } status)
         {
-            return Task.FromResult(new HttpResponseMessage(status));
+            return new HttpResponseMessage(status);
         }
 
         var file = Compress();
@@ -54,9 +62,9 @@ public sealed class FakeScryfall : HttpMessageHandler
             },
             _ => null,
         };
-        return Task.FromResult(content is null
+        return content is null
             ? new HttpResponseMessage(HttpStatusCode.NotFound)
-            : new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     }
 
     private StringContent JsonContent(int size) => new(JsonSerializer.Serialize(new

@@ -119,6 +119,10 @@ public partial class SearchTests(ImportedCatalog catalog) : IClassFixture<Import
         Assert.Contains(expected, await CatalogApp.ReadAsync(response));
     }
 
+    [Fact(DisplayName = "F1: una ricerca troppo lunga si accorcia senza spezzare un'emoji")]
+    public async Task LongQueryIsShortened() =>
+        Assert.Contains("Nessuna carta trovata", await GetAsync($"/carte?q={new string('x', 149)}{Uri.EscapeDataString("😀")}"));
+
     [Theory(DisplayName = "F1: una carta o una stampa inesistente dà \"Pagina non trovata\"")]
     [InlineData("/carte/00000000-0000-0000-0000-000000000001")]
     [InlineData("/carte/stampa/00000000-0000-0000-0000-000000000001")]
