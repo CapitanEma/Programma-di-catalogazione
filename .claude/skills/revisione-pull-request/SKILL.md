@@ -27,7 +27,7 @@ Se il piano GitHub non permette di proteggere i rami, GitHub non blocca un'union
 ```bash
 R=repos/CapitanEma/Programma-di-catalogazione
 gh api "$R/pulls?state=open&per_page=100" --jq '.[] | select(.draft | not) | {number, title, base: .base.ref, sha: .head.sha, fork: (.head.repo.full_name != .base.repo.full_name)}'
-gh api "$R/pulls/<numero>/reviews?per_page=100" --jq '[.[] | select(.body | startswith("## Revisione dell\u0027agente:"))][-1] | {commit_id, submitted_at, esito: (.body | split("\n")[0])}'
+gh api "$R/pulls/<numero>/reviews?per_page=100" --jq '[.[] | select(.body | startswith("## Revisione dell\u0027agente:"))][-1] // "nessuna revisione" | if type == "string" then . else {commit_id, submitted_at, esito: (.body | split("\n")[0])} end'
 gh api "$R/issues/<numero>/comments?per_page=100" --jq '.[] | {created_at, body}'
 gh api "$R/pulls/<numero>/comments?per_page=100" --jq '.[] | {created_at, pull_request_review_id, in_reply_to_id, body}'
 ```
