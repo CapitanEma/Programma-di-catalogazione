@@ -1,0 +1,40 @@
+name: magic-catalog
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      Database__Host: db
+      Database__Password: ${DB_PASSWORD:?imposta DB_PASSWORD nel file .env}
+      Login__Username: ${LOGIN_USERNAME:?imposta LOGIN_USERNAME nel file .env}
+      Login__Password: ${LOGIN_PASSWORD:?imposta LOGIN_PASSWORD nel file .env}
+    volumes:
+      - keys:/data/keys
+
+  # Nessuna porta pubblicata: il database è raggiungibile solo dall'app.
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: magic_catalog
+      POSTGRES_USER: magic_catalog
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD nel file .env}
+    volumes:
+      # Da PostgreSQL 18 il volume va montato qui e non più in /var/lib/postgresql/data.
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U magic_catalog -d magic_catalog"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  database:
+  keys:
