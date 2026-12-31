@@ -103,4 +103,6 @@ App e database girano su un server in rete locale. Dall'esterno ci si collega co
 
 Parti da `develop` aggiornato e lavora su un ramo separato, una funzione o una correzione alla volta. Apri la pull request verso `develop`, non verso `main`, che su GitHub è il ramo predefinito: indica la base in modo esplicito. Nella consegna scrivi: che cosa può fare ora Emanuele, quale funzione copre, come l'hai verificata, quali ipotesi hai usato e che cosa resta aperto. Se un controllo non è stato eseguito o non passa, dillo.
 
+Ogni pull request si unisce solo dopo l'approvazione dell'agente revisore e quella di Emanuele, entrambe sull'ultimo commit: le regole sono in `revisione-pull-request`. Non revisionare il tuo lavoro, non pubblicare approvazioni a nome dell'agente revisore e non unire di tua iniziativa. Se la revisione chiede modifiche, correggi sullo stesso ramo oppure rispondi spiegando perché il problema non c'è.
+
 Se durante il lavoro una scelta cambia, proponi la modifica alle specifiche nella stessa consegna.
