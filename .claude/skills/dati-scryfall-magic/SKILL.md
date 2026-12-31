@@ -1,47 +1,52 @@
 ---
 name: dati-scryfall-magic
-description: Come usare Scryfall nel catalogo Magic. Usala quando il lavoro tocca ricerca delle carte, stampe, lingue, immagini, prezzi, valore della collezione o risposte Scryfall salvate per i test.
+description: Come usare i dati Scryfall nel catalogo Magic. Usala quando il lavoro tocca importazione o aggiornamento del catalogo, ricerca, stampe, lingue, immagini, prezzi o dati Scryfall di prova.
 ---
 
 # Dati Scryfall
 
-Scryfall è l'unica fonte esterna di carte, immagini e prezzi. Limiti e campi qui sotto vengono dalla documentazione letta il 30 dicembre 2026: ricontrolla la pagina collegata prima di cambiare il servizio.
+Scryfall è l'unica fonte esterna di carte, immagini e prezzi. L'app ne tiene una copia locale, aggiornata una volta al giorno. **Ricerca, inserimento e consultazione leggono il database e non chiamano mai Scryfall.**
 
-## Un solo servizio
+Limiti e campi qui sotto vengono dalla documentazione letta il 30 e 31 dicembre 2026: ricontrolla la pagina collegata prima di cambiare il servizio.
 
-Ogni chiamata passa dal servizio Scryfall sul server, che gestisce coda, cache ed errori. Controller, View e JavaScript non chiamano mai `api.scryfall.com`: il browser scarica solo le immagini.
+## Chi parla con Scryfall
 
-I limiti valgono per tutta l'app, quindi la coda è una sola, condivisa da tutte le funzioni: ricerca, inserimento e, dalla fase 2, import e prezzi. In ASP.NET Core registrala come singleton: un client HTTP tipizzato viene ricreato a ogni uso e, da solo, non ricorda le chiamate precedenti.
+Solo un servizio sul server, e solo per due motivi: aggiornare il catalogo e scaricare un'immagine mancante. Controller, View e JavaScript non contattano Scryfall; il browser riceve anche le immagini dall'app.
 
-## Limiti
+- Limiti: 10 chiamate API al secondo, 2 per `/cards/search`, `/cards/named`, `/cards/random` e `/cards/collection`. I file su `*.scryfall.io` non hanno limiti ([fonte](https://scryfall.com/docs/api/rate-limits)).
+- Dopo un errore 429 fermati almeno 30 secondi. Insistere può portare al blocco permanente.
+- Ogni chiamata dichiara `User-Agent` con nome e versione dell'app e un `Accept` ([requisiti](https://scryfall.com/docs/faqs/i-m-having-trouble-accessing-the-scryfall-api-or-i-m-blocked-17)). Non inserire l'email o altri dati personali di Emanuele.
+- Se una funzione sembra richiedere una chiamata in più, prima cerca il dato nel catalogo locale.
 
-| Chiamate | Massimo |
-| --- | --- |
-| `/cards/search`, `/cards/named`, `/cards/random`, `/cards/collection` | 2 al secondo |
-| Altre chiamate API | 10 al secondo |
-| File su `*.scryfall.io` (immagini) | nessun limite |
+## Aggiornare il catalogo
 
-Fonte: [limiti di Scryfall](https://scryfall.com/docs/api/rate-limits).
+Fonte: il file "All Cards" ([file completi](https://scryfall.com/docs/api/bulk-data)), che contiene tutte le carte in tutte le lingue, con i prezzi.
 
-- Dopo un errore 429 ferma tutta la coda per almeno 30 secondi. Insistere può portare al blocco permanente.
-- Conserva i dati scaricati per almeno 24 ore.
-- Durante la digitazione aspetta una breve pausa prima di cercare e ignora le risposte di ricerche superate.
-- Tutte le chiamate dichiarano `User-Agent` con nome e versione dell'app e un `Accept` ([requisiti](https://scryfall.com/docs/faqs/i-m-having-trouble-accessing-the-scryfall-api-or-i-m-blocked-17)). Non inserire l'email o altri dati personali di Emanuele.
+1. Leggi da `/bulk-data` la voce `all_cards`. L'indirizzo in `download_uri` cambia: non scriverlo nel codice.
+2. Confronta `updated_at` con l'ultimo aggiornamento riuscito. Se è uguale, fermati.
+3. Leggi il file **a flusso**, una carta alla volta: pesava 2,15 GB a gennaio 2025. In C# usa `HttpCompletionOption.ResponseHeadersRead` e `JsonSerializer.DeserializeAsyncEnumerable`. Mai `ReadAsStringAsync` o una lista con tutte le carte.
+4. Tieni solo `it`, `en`, `ja`.
+5. Carica in una tabella di appoggio con `COPY` di PostgreSQL, non una riga alla volta con Entity Framework.
+6. A file letto per intero, aggiorna la tabella delle stampe in una sola transazione, usando l'ID Scryfall come chiave.
+7. Registra data del file, inizio, fine, esito, stampe aggiunte e modificate.
 
-## Quale chiamata usare
+Regole:
 
-| Bisogno | Chiamata |
-| --- | --- |
-| Cercare per nome e vedere tutte le stampe | `/cards/search` con `unique=prints` |
-| Includere le stampe non inglesi | aggiungere `include_multilingual=true` (di norma è spento) |
-| Stampa da set e numero | `/cards/:set/:numero`, con `/it` per l'italiano e `/ja` per il giapponese |
-| Molte carte (dalla fase 2: import, prezzi) | `POST /cards/collection`, massimo 75 per richiesta |
+- **Se qualcosa fallisce, resta in uso il catalogo precedente.** Un file interrotto o con molte meno carte del previsto è un fallimento, non un catalogo più piccolo.
+- **Una stampa posseduta non si elimina mai**, anche se sparisce da Scryfall. Il legame tra voce e stampa deve impedirlo nel database: nessuna eliminazione a cascata.
+- Si aggiorna una volta al giorno, e all'avvio se l'ultimo aggiornamento ha più di 24 ore. Gira in background, non blocca l'avvio né la ricerca, e non parte due volte insieme.
+- Al primo avvio il catalogo è vuoto: mostra che l'importazione è in corso, non "nessuna carta trovata".
+- L'app mostra la data dell'ultimo aggiornamento riuscito.
+- Il file contiene anche carte solo digitali (`digital`), gettoni ed emblemi. Proposta di questa skill, da confermare: non offrire le carte solo digitali nell'inserimento.
 
-- Per l'inserimento servono tutte le stampe della carta scelta, raggruppate per espansione. La ricerca restituisce fino a 175 carte per pagina: leggi anche le pagine successive, altrimenti alle carte ristampate molte volte mancano delle espansioni.
-- Un nome cercato può corrispondere a carte diverse. Fai scegliere prima la carta, poi mostra solo le sue stampe, riconoscendole da `oracle_id`.
-- In `/cards/collection` le carte mancanti finiscono in `not_found` e spostano le posizioni. Abbina i risultati per ID o per set e numero, mai per ordine ([documentazione](https://scryfall.com/docs/api/cards/collection)).
-- Gli identificatori con il solo `name` o con `oracle_id` restituiscono l'edizione più recente: non usarli per decidere quale stampa possiede l'utente.
-- La documentazione di `/cards/collection` non parla della lingua. Per una stampa italiana o giapponese usa l'ID Scryfall oppure `/cards/:set/:numero/it` o `/ja`. Controlla sempre che `lang` nella risposta sia la lingua richiesta.
+Nel passo 2 dell'MVP misura durata dell'importazione, memoria usata e spazio occupato, e riportali nella consegna: le specifiche li danno ancora come da misurare.
+
+## Cercare nel catalogo locale
+
+- Cerca sia in `name` (inglese) sia in `printed_name` (italiano o giapponese), senza distinguere maiuscole e accenti. Cerca anche per set e numero.
+- Fai scegliere prima la carta, poi mostra tutte le sue stampe raggruppate per espansione, riconoscendole da `oracle_id` e non dal nome.
+- La ricerca sull'intero catalogo risponde entro 1 secondo: servono indici adatti. Provala con il catalogo vero, non con poche righe. Gli indici a trigrammi possono non aiutare con i nomi giapponesi di uno o due caratteri: verificalo.
+- Durante la digitazione aspetta una breve pausa e ignora le risposte di ricerche superate.
 
 ## Leggere una carta
 
@@ -62,15 +67,14 @@ La collezione contiene carte in queste tre lingue. I codici Scryfall sono `it`, 
 - Con una tastiera giapponese il testo si compone in più passaggi: non avviare la ricerca finché la composizione non è finita (`compositionend`).
 - Non scartare le ricerche brevi in giapponese: un nome può avere pochissimi caratteri.
 
-**Punto aperto:** la documentazione letta non dice se la ricerca trova una carta dal nome stampato in italiano o in giapponese. Va verificato nel passo 2 dell'MVP per entrambe le lingue. La ricerca per set e numero deve funzionare sempre.
+**Da verificare nel passo 2 dell'MVP:** quante stampe italiane e giapponesi hanno `printed_name`. Senza, si trovano solo con il nome inglese o con set e numero, che devono funzionare sempre.
 
 ## Prezzi
 
-Il valore stimato (F8) è fase 2. Nell'MVP si verifica solo, con carte reali, quali stampe hanno un prezzo: niente aggiornamento programmato e niente totali. Quando si realizza F8:
+I prezzi arrivano con l'aggiornamento del catalogo e si salvano sulla stampa già nell'MVP, con la loro data. Mostrare il valore stimato (F8) è invece fase 2.
 
-- Usa solo i valori in euro: `eur`, `eur_foil`, `eur_etched`, secondo la finitura della voce. Arrivano come testo. Convertili in `decimal` con `CultureInfo.InvariantCulture`, mai in `double`: con le impostazioni italiane il punto può essere letto come separatore delle migliaia.
+- Salva e usa solo i valori in euro: `eur`, `eur_foil`, `eur_etched`, secondo la finitura della voce. Arrivano come testo. Convertili in `decimal` con `CultureInfo.InvariantCulture`, mai in `double`: con le impostazioni italiane il punto può essere letto come separatore delle migliaia.
 - Prezzo assente significa "senza prezzo", mai zero. Non sostituire il prezzo foil con quello normale.
-- Cambiano una volta al giorno: aggiornali all'avvio se hanno più di 24 ore, poi una volta al giorno, a gruppi di 75. L'aggiornamento gira in background e non blocca l'avvio dell'app.
 - Mostra sempre la data del prezzo e, accanto ai totali, quante carte non hanno un prezzo.
 - Non salvare lo storico per carta. Nella fase 2 si salva una riga con il totale per ogni giorno in cui i prezzi vengono aggiornati.
 - Presenta il valore come stima.
@@ -83,19 +87,28 @@ Il valore stimato (F8) è fase 2. Nell'MVP si verifica solo, con carte reali, qu
 - Non aggiungere loghi o filigrane. Segnala foil e quantità fuori dall'immagine.
 - Se usi `art_crop`, mostra artista e copyright nella stessa schermata.
 - Mostra l'immagine della stampa nella lingua della voce. Se usi quella inglese come ripiego, scrivilo.
-- `image_status` può valere `missing` o `placeholder`: in quel caso mostra nome, set e numero, non un riquadro vuoto.
-- Carica le immagini degli elenchi solo quando servono e nel formato piccolo.
+- Carica le immagini degli elenchi solo quando diventano visibili e nel formato piccolo.
+
+Come si salvano:
+
+- Il server scarica un'immagine la prima volta che serve, la salva sul suo disco e poi usa sempre quella. Non scaricare tutte le immagini in anticipo.
+- Si riscarica solo se Scryfall ne pubblica una nuova: confronta l'indirizzo in `image_uris` con quello salvato.
+- Il nome del file deriva da ID Scryfall, faccia e formato, mai da testo inviato dal browser. Il server scarica solo da indirizzi del catalogo su `*.scryfall.io`.
+- Scrivi su un file temporaneo e rinominalo alla fine: un download interrotto non deve lasciare un'immagine rovinata.
+- La cartella sta in un volume Docker, altrimenti si perde a ogni nuova versione dell'app.
+- `image_status` può valere `missing` o `placeholder`: mostra nome, set e numero e non salvare il segnaposto come definitivo. Fai lo stesso se il download non riesce.
 
 ## Se Scryfall non risponde
 
-La collezione resta consultabile, perché le stampe possedute sono salvate nel database. Mostra che la ricerca non è disponibile. Non presentare un errore di rete come "nessuna carta trovata".
+Ricerca, inserimento e consultazione continuano a funzionare. Mancano solo l'aggiornamento e le immagini mai viste: riprova più tardi, senza bloccare la pagina.
 
 ## Test
 
-Usa risposte reali salvate nel repository. Servono almeno: carta normale, carta a due facce, numero con lettere o simboli, finitura etched, stampa italiana, stampa giapponese, stampa che manca nella lingua richiesta, carta senza prezzo, risposta con `not_found`, errore 429.
+I test usano un piccolo file di prova con carte reali, salvato nel repository, mai il servizio vero né il file completo. Servono almeno: carta normale, carta a due facce, numero con lettere o simboli, finitura etched, stampa italiana, stampa giapponese, stampa in un'altra lingua (da scartare), carta senza prezzo, carta senza `printed_name`, carta solo digitale.
+
+Casi da provare: file già importato, file interrotto a metà, prezzo cambiato, stampa posseduta che sparisce dal file, errore 429, immagine non scaricabile.
 
 ## Da quali ipotesi dipende
 
-- **I4, lingue delle carte:** italiano, inglese e giapponese, come indicato da Emanuele il 30 dicembre 2026.
-- **I5, fino a 20.000 stampe:** 267 richieste per aggiornare i prezzi, poco più di 2 minuti.
+- **I4, lingue delle carte:** italiano, inglese e giapponese, come indicato da Emanuele il 30 dicembre 2026. Aggiungere una lingua richiede una nuova importazione completa, anche se il file non è cambiato.
 - **I6, prezzi come stima in euro:** Scryfall basta come fonte. Se servono prezzi per vendere, no.

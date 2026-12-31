@@ -9,7 +9,7 @@ Riferimento: "Come si aggiunge una carta" e "Modello dei dati" nelle [specifiche
 
 ## Stampa e voce sono cose diverse
 
-La **stampa** descrive una carta pubblicata (set, numero, lingua, immagini, prezzi). È una copia dei dati Scryfall e non si modifica a mano. La **voce di collezione** descrive le copie possedute. Si salvano solo le stampe possedute o desiderate, non tutto il catalogo di Magic.
+La **stampa** descrive una carta pubblicata (set, numero, lingua, immagini, prezzi). Viene dalla copia locale del catalogo Scryfall, in italiano, inglese e giapponese, e non si modifica a mano. La **voce di collezione** descrive le copie possedute. L'aggiornamento del catalogo non tocca mai le voci, e una stampa posseduta non si elimina mai.
 
 ## Quando due copie sono la stessa voce
 
@@ -61,8 +61,7 @@ Per salvare basta il numero di copie. Gli altri campi sono già compilati e si p
 - Se la stampa non esiste in finitura normale, proponi una finitura che esiste: un valore iniziale non valido bloccherebbe il salvataggio.
 - La stessa stampa può comparire in più lingue: mostra la lingua, non presentarle come illustrazioni diverse.
 - Se l'utente cambia la lingua, collega la stampa in quella lingua; se manca, applica il ripiego sull'inglese descritto sopra.
-- Il browser invia l'ID Scryfall e i campi della voce, non i dati della carta: quelli li prende il server da Scryfall.
-- Stampa e voce si salvano insieme, nella stessa transazione.
+- Il browser invia l'ID Scryfall e i campi della voce, non i dati della carta: quelli li legge il server dal catalogo locale. Se l'ID non esiste nel catalogo, rifiuta il salvataggio.
 - Un doppio clic su "Salva" non deve aggiungere le copie due volte.
 - Dopo il salvataggio conferma che cosa è stato aggiunto e torna alla ricerca, pronta per la carta successiva.
 

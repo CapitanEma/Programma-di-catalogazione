@@ -12,14 +12,14 @@ Le [specifiche tecniche](https://claude.ai/artifact/EhHe89btwLXRtVsiwKKgwy) dico
 1. Leggi nelle specifiche la funzione richiesta (F1, F2, ...) e il suo criterio di accettazione.
 2. Controlla la fase. Se la funzione appartiene a una fase successiva, chiedi conferma prima di anticiparla.
 3. Controlla "Scelte e ipotesi" e "Rischi e punti aperti". Se il lavoro dipende da un'ipotesi non confermata e cambiare idea dopo costerebbe molto, chiedi. Altrimenti procedi e dichiara l'ipotesi nella consegna.
-4. Leggi anche `regole-collezione-magic` se tocchi copie, posizioni, import o export, e `dati-scryfall-magic` se tocchi ricerca, immagini o prezzi.
+4. Leggi anche `regole-collezione-magic` se tocchi copie, posizioni, import o export, e `dati-scryfall-magic` se tocchi catalogo, ricerca, immagini o prezzi.
 
 ## Prima l'MVP
 
 La fase 1 è l'MVP e ha la precedenza su tutto. Si costruisce in quest'ordine, un passo alla volta:
 
 1. **Base:** progetto MVC, PostgreSQL, Docker Compose, login con un solo utente.
-2. **Ricerca (F1):** collegamento a Scryfall. Qui si verificano con carte reali nomi e prezzi in italiano e giapponese.
+2. **Catalogo e ricerca (F1):** importazione del catalogo Scryfall, aggiornamento giornaliero, immagini su richiesta e ricerca locale. Qui si verificano con carte reali nomi e prezzi in italiano e giapponese.
 3. **Copie e posizioni (F2, F3, F5):** inserimento manuale, modifica, spostamento, eliminazione.
 4. **Consultazione (F4):** elenco e filtri.
 
@@ -46,7 +46,7 @@ Non sostituire una di queste scelte e non aggiungere un framework JavaScript sen
 App e database girano su un server in rete locale. Dall'esterno ci si collega con una VPN, che si configura fuori dall'app: il codice non deve conoscerla. Il sistema operativo del server non è indicato, quindi non usare percorsi o comandi validi per un solo sistema. Indirizzi, porte e credenziali arrivano dalla configurazione.
 
 - Nell'MVP l'app usa HTTP. Non forzare il reindirizzamento a HTTPS e non impostare i cookie come solo HTTPS, altrimenti il login non funziona. HTTPS si potrà aggiungere sul server.
-- I dati di PostgreSQL e le chiavi di Data Protection di ASP.NET Core stanno in volumi Docker. Senza il secondo volume, ricreare il container disconnette l'utente.
+- I dati di PostgreSQL, le immagini salvate e le chiavi di Data Protection di ASP.NET Core stanno in volumi Docker. Senza quello delle chiavi, ricreare il container disconnette l'utente.
 - La porta di PostgreSQL non va aperta a tutta la rete se non serve.
 
 ## Struttura del codice
@@ -54,7 +54,7 @@ App e database girano su un server in rete locale. Dall'esterno ci si collega co
 - **Model:** le regole di dominio (somma delle copie, spostamenti e, dalla fase 2, import e valore) stanno in un progetto C# separato, che non dipende da ASP.NET Core né da Entity Framework. Così si provano senza interfaccia e senza database.
 - **Controller:** ricevono la richiesta, chiamano i servizi e scelgono la View. Niente regole di dominio e niente query.
 - **View:** ricevono un ViewModel già pronto e non accedono al database. Non passare alle View le entità di Entity Framework.
-- **Scryfall:** tutte le chiamate passano da un unico servizio sul server. Il browser scarica da Scryfall solo le immagini.
+- **Scryfall:** solo un servizio sul server contatta Scryfall, per aggiornare il catalogo e scaricare le immagini mancanti. Ricerche e pagine usano il database.
 - **Database:** lo schema cambia solo con migrazioni di Entity Framework versionate nel repository, mai a mano. Non modificare una migrazione già unita a `develop`: aggiungine una nuova. Rileggi il codice generato: rinominare una proprietà può diventare un'eliminazione con perdita di dati.
 - **File dell'interfaccia:** Bootstrap, stili e script sono serviti dall'app, non da siti esterni.
 - **JavaScript:** solo per ricerca, scelta della stampa e filtri. Le regole di dominio restano in C#: non riscriverle nel browser.
@@ -86,7 +86,7 @@ App e database girano su un server in rete locale. Dall'esterno ci si collega co
 - Ogni funzione ha almeno un test sul proprio criterio di accettazione, con il codice nel nome: `F3: spostare 2 copie su 5 ne lascia 3`.
 - Logica di dominio con xUnit, percorsi principali con Playwright.
 - Vincoli, transazioni e query si provano su PostgreSQL vero, non sul database in memoria di Entity Framework, che non applica le stesse regole.
-- I test usano risposte Scryfall salvate nel repository, mai il servizio reale.
+- I test usano un piccolo campione di dati Scryfall salvato nel repository, mai il servizio reale.
 - Quando correggi un errore, scrivi prima il test che lo riproduce.
 - Non disattivare e non indebolire un test per farlo passare.
 
@@ -97,7 +97,7 @@ App e database girano su un server in rete locale. Dall'esterno ci si collega co
 - [ ] Le migrazioni si applicano sia a un database vuoto sia a quello della versione precedente.
 - [ ] L'hai provata nell'app avviata, anche con schermo largo 360 pixel.
 - [ ] Gli errori possibili (server o database non raggiungibile, Scryfall fermo, dati non validi) mostrano un messaggio in italiano.
-- [ ] Per filtri ed elenchi: risposta entro 1 secondo con 20.000 voci di prova.
+- [ ] La ricerca sull'intero catalogo e i filtri su 20.000 voci di prova rispondono entro 1 secondo.
 
 ## Consegna
 
