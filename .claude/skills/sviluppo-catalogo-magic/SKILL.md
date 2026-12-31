@@ -19,7 +19,7 @@ Le [specifiche tecniche](https://claude.ai/artifact/EhHe89btwLXRtVsiwKKgwy) dico
 La fase 1 è l'MVP e ha la precedenza su tutto. Si costruisce in quest'ordine, un passo alla volta:
 
 1. **Base:** progetto MVC, PostgreSQL, Docker Compose, login con un solo utente.
-2. **Catalogo e ricerca (F1):** importazione del catalogo Scryfall, aggiornamento giornaliero, immagini su richiesta e ricerca locale. Qui si verificano con carte reali nomi e prezzi in italiano e giapponese.
+2. **Catalogo e ricerca (F1):** importazione del catalogo Scryfall, aggiornamento giornaliero, immagini su richiesta e ricerca locale. Qui si misura anche lo spazio occupato dal database.
 3. **Copie e posizioni (F2, F3, F5):** inserimento manuale, modifica, spostamento, eliminazione.
 4. **Consultazione (F4):** elenco e filtri.
 

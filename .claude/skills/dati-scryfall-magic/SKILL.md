@@ -22,24 +22,23 @@ Solo un servizio sul server, e solo per due motivi: aggiornare il catalogo e sca
 
 Fonte: il file "All Cards" ([file completi](https://scryfall.com/docs/api/bulk-data)), che contiene tutte le carte in tutte le lingue, con i prezzi.
 
-1. Leggi da `/bulk-data` la voce `all_cards`. L'indirizzo in `download_uri` cambia: non scriverlo nel codice.
+1. Leggi da `/bulk-data` la voce `all_cards`. L'indirizzo del file sta in `jsonl_download_uri` e cambia ogni giorno: non scriverlo nel codice. Molte guide citano ancora `download_uri`, che l'API non restituisce più.
 2. Confronta `updated_at` con l'ultimo aggiornamento riuscito. Se è uguale, fermati.
-3. Leggi il file **a flusso**, una carta alla volta: pesava 2,15 GB a gennaio 2025. In C# usa `HttpCompletionOption.ResponseHeadersRead` e `JsonSerializer.DeserializeAsyncEnumerable`. Mai `ReadAsStringAsync` o una lista con tutte le carte.
-4. Tieni solo `it`, `en`, `ja`.
+3. Leggi il file **a flusso**. È JSONL compresso con gzip, una carta per riga: 219 MB da scaricare, circa 3 GB aperto, 552.458 carte al 31 dicembre 2026. In C# usa `HttpCompletionOption.ResponseHeadersRead`, `GZipStream` e una riga alla volta. Mai `ReadAsStringAsync` o una lista con tutte le carte.
+4. Tieni solo `it`, `en`, `ja` e scarta le carte solo digitali (`digital`). Ne restano circa 227.000.
 5. Carica in una tabella di appoggio con `COPY` di PostgreSQL, non una riga alla volta con Entity Framework.
 6. A file letto per intero, aggiorna la tabella delle stampe in una sola transazione, usando l'ID Scryfall come chiave.
 7. Registra data del file, inizio, fine, esito, stampe aggiunte e modificate.
 
 Regole:
 
-- **Se qualcosa fallisce, resta in uso il catalogo precedente.** Un file interrotto o con molte meno carte del previsto è un fallimento, non un catalogo più piccolo.
+- **Se qualcosa fallisce, resta in uso il catalogo precedente.** Confronta i byte scaricati con `compressed_size`. Un file interrotto o con molte meno carte dell'ultima volta è un fallimento, non un catalogo più piccolo.
 - **Una stampa posseduta non si elimina mai**, anche se sparisce da Scryfall. Il legame tra voce e stampa deve impedirlo nel database: nessuna eliminazione a cascata.
 - Si aggiorna una volta al giorno, e all'avvio se l'ultimo aggiornamento ha più di 24 ore. Gira in background, non blocca l'avvio né la ricerca, e non parte due volte insieme.
 - Al primo avvio il catalogo è vuoto: mostra che l'importazione è in corso, non "nessuna carta trovata".
 - L'app mostra la data dell'ultimo aggiornamento riuscito.
-- Il file contiene anche carte solo digitali (`digital`), gettoni ed emblemi. Proposta di questa skill, da confermare: non offrire le carte solo digitali nell'inserimento.
 
-Nel passo 2 dell'MVP misura durata dell'importazione, memoria usata e spazio occupato, e riportali nella consegna: le specifiche li danno ancora come da misurare.
+Nel passo 2 dell'MVP misura spazio occupato dal database, durata dell'importazione e memoria usata, e riportali nella consegna.
 
 ## Cercare nel catalogo locale
 
@@ -79,7 +78,7 @@ I prezzi arrivano con l'aggiornamento del catalogo e si salvano sulla stampa gi�
 - Non salvare lo storico per carta. Nella fase 2 si salva una riga con il totale per ogni giorno in cui i prezzi vengono aggiornati.
 - Presenta il valore come stima.
 
-**Punto aperto:** la documentazione non dice se le stampe italiane e giapponesi hanno un prezzo. Lo stabilisce il passo 2 dell'MVP, lingua per lingua. Se manca, le specifiche prevedono di usare il prezzo della stampa inglese e segnalarlo nell'interfaccia: una carta giapponese può valere molto di più o di meno di quella inglese.
+**Quasi nessuna stampa italiana o giapponese ha un prezzo in euro**: 1,6% e 2,5% al 31 dicembre 2026. In quel caso usa il prezzo della stampa inglese con stesso set, numero e finitura, disponibile per circa il 97%, e segnalalo nell'interfaccia come stima presa dalla stampa inglese. Il ripiego si calcola in lettura: non copiare il prezzo inglese sulla stampa italiana o giapponese, altrimenti non si distinguono più. Se manca anche quello, la carta è senza prezzo.
 
 ## Immagini
 
@@ -96,7 +95,8 @@ Come si salvano:
 - Il nome del file deriva da ID Scryfall, faccia e formato, mai da testo inviato dal browser. Il server scarica solo da indirizzi del catalogo su `*.scryfall.io`.
 - Scrivi su un file temporaneo e rinominalo alla fine: un download interrotto non deve lasciare un'immagine rovinata.
 - La cartella sta in un volume Docker, altrimenti si perde a ogni nuova versione dell'app.
-- `image_status` può valere `missing` o `placeholder`: mostra nome, set e numero e non salvare il segnaposto come definitivo. Fai lo stesso se il download non riesce.
+- Se `image_status` vale `placeholder` o `missing`, mostra l'immagine della stampa inglese con stesso set e numero e segnalalo: succede per il 18% delle stampe italiane e il 13% delle giapponesi. Non salvare il segnaposto. Se manca anche l'immagine inglese o il download non riesce, mostra nome, set e numero.
+- Un'immagine media pesa circa 90 KB: averle tutte richiederebbe circa 22 GB.
 
 ## Se Scryfall non risponde
 
@@ -104,7 +104,7 @@ Ricerca, inserimento e consultazione continuano a funzionare. Mancano solo l'agg
 
 ## Test
 
-I test usano un piccolo file di prova con carte reali, salvato nel repository, mai il servizio vero né il file completo. Servono almeno: carta normale, carta a due facce, numero con lettere o simboli, finitura etched, stampa italiana, stampa giapponese, stampa in un'altra lingua (da scartare), carta senza prezzo, carta senza `printed_name`, carta solo digitale.
+I test usano un piccolo file di prova con carte reali, salvato nel repository, mai il servizio vero né il file completo. Il campione è JSONL compresso, come il file vero. Servono almeno: carta normale, carta a due facce, numero con lettere o simboli, finitura etched, stampa italiana, stampa giapponese, stampa in un'altra lingua (da scartare), stampa italiana senza prezzo con stampa inglese che ce l'ha, carta senza alcun prezzo, stampa giapponese con segnaposto, carta senza `printed_name`, carta solo digitale (da scartare).
 
 Casi da provare: file già importato, file interrotto a metà, prezzo cambiato, stampa posseduta che sparisce dal file, errore 429, immagine non scaricabile.
 
