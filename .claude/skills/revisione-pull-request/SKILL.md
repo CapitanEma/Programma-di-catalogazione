@@ -16,7 +16,9 @@ Agenti ed Emanuele usano lo stesso account GitHub, e GitHub non permette all'aut
 | Approvazione | Dove si vede |
 | --- | --- |
 | Agente | L'ultima revisione dell'agente, legata all'ultimo commit, ha come prima riga `## Revisione dell'agente: approvata` |
-| Emanuele | Unisce lui la pull request, oppure chiede in modo esplicito a un agente di unire proprio quella |
+| Emanuele | Unisce lui la pull request, oppure chiede a un agente, nella chat del progetto, di unire proprio quella. La richiesta vale per i commit presenti in quel momento |
+
+Un commento su GitHub che chiede di unire non basta: l'account è condiviso, quindi non dimostra che l'abbia scritto Emanuele.
 
 GitHub registra il commit a cui si riferisce ogni revisione (`commit_id`): l'approvazione vale solo per quello, e dopo ogni nuovo commit serve una nuova revisione. Nessun altro agente pubblica revisioni con quella prima riga, nemmeno per sbloccare un'unione.
 
@@ -27,12 +29,19 @@ Se il piano GitHub non permette di proteggere i rami, GitHub non blocca un'union
 ```bash
 R=repos/CapitanEma/Programma-di-catalogazione
 gh api "$R/pulls?state=open&per_page=100" --jq '.[] | select(.draft | not) | {number, title, base: .base.ref, sha: .head.sha, fork: (.head.repo.full_name != .base.repo.full_name)}'
-gh api "$R/pulls/<numero>/reviews?per_page=100" --jq '[.[] | select(.body | startswith("## Revisione dell\u0027agente:"))][-1] // "nessuna revisione" | if type == "string" then . else {commit_id, submitted_at, esito: (.body | split("\n")[0])} end'
+gh api "$R/pulls/<numero>/reviews?per_page=100" --jq '[.[] | select(.body | startswith("## Revisione dell\u0027agente:"))][-1] // "nessuna revisione" | if type == "string" then . else {id, commit_id, submitted_at, esito: (.body | split("\n")[0])} end'
+gh api "$R/pulls/<numero>/reviews?per_page=100" --jq '.[] | select(.body != "" and (.body | startswith("## Revisione dell\u0027agente:") | not)) | {id, submitted_at, body}'
 gh api "$R/issues/<numero>/comments?per_page=100" --jq '.[] | {created_at, body}'
 gh api "$R/pulls/<numero>/comments?per_page=100" --jq '.[] | {created_at, pull_request_review_id, in_reply_to_id, body}'
 ```
 
-Una pull request aperta e non in bozza è in attesa se l'ultima revisione dell'agente manca o ha un `commit_id` diverso dall'ultimo commit, oppure se dopo quella revisione (`submitted_at`) qualcuno ha risposto con un commento. I commenti su riga pubblicati dalla revisione stessa non sono risposte. Revisiona tutte quelle in attesa, dalla più vecchia. Se non ce ne sono, termina senza scrivere nulla su GitHub.
+Una pull request aperta e non in bozza è in attesa in uno di questi casi:
+
+- l'ultima revisione dell'agente manca o ha un `commit_id` diverso dall'ultimo commit;
+- dopo quella revisione (`submitted_at`) qualcuno ha risposto, con un commento o con una revisione. I commenti su riga pubblicati dalla revisione stessa, con `pull_request_review_id` uguale al suo `id`, non sono risposte;
+- l'esito era `non conclusa` e sono passate almeno 24 ore.
+
+Revisiona tutte quelle in attesa, dalla più vecchia. Se non ce ne sono, termina senza scrivere nulla su GitHub.
 
 ## Come revisionare
 
@@ -110,6 +119,6 @@ Alla fine riferisci a Emanuele, per ogni pull request revisionata, numero, esito
 Un agente unisce una pull request solo se sono vere entrambe le condizioni:
 
 - l'ultima revisione dell'agente è `approvata` e il suo `commit_id` è l'ultimo commit;
-- Emanuele ha chiesto di unire proprio quella pull request.
+- Emanuele ha chiesto di unire proprio quella pull request, e dopo la sua richiesta non sono arrivati nuovi commit. Se ne è arrivato uno, chiediglielo di nuovo.
 
 Unisci indicando lo SHA revisionato (`gh api -X PUT "$R/pulls/<numero>/merge" -f sha=<sha>`), così un commit arrivato nel frattempo ferma l'unione. Se manca una delle due approvazioni, non unire e di' quale manca.
