@@ -15,20 +15,24 @@ Agenti ed Emanuele usano lo stesso account GitHub, e GitHub non permette all'aut
 
 | Approvazione | Dove si vede |
 | --- | --- |
-| Agente | Stato `revisione-agente` sull'ultimo commit: `success` approva, `failure` chiede modifiche, `error` indica una revisione non conclusa |
+| Agente | L'ultima revisione dell'agente, legata all'ultimo commit, ha come prima riga `## Revisione dell'agente: approvata` |
 | Emanuele | Unisce lui la pull request, oppure chiede in modo esplicito a un agente di unire proprio quella |
 
-Lo stato vale per un solo commit: dopo ogni nuovo commit serve una nuova revisione. Nessun altro agente deve scrivere lo stato `revisione-agente`, nemmeno per sbloccare un'unione.
+GitHub registra il commit a cui si riferisce ogni revisione (`commit_id`): l'approvazione vale solo per quello, e dopo ogni nuovo commit serve una nuova revisione. Nessun altro agente pubblica revisioni con quella prima riga, nemmeno per sbloccare un'unione.
+
+Se il piano GitHub non permette di proteggere i rami, GitHub non blocca un'unione senza approvazioni. La regola vale comunque.
 
 ## Quali pull request revisionare
 
 ```bash
 R=repos/CapitanEma/Programma-di-catalogazione
 gh api "$R/pulls?state=open&per_page=100" --jq '.[] | select(.draft | not) | {number, title, base: .base.ref, sha: .head.sha, fork: (.head.repo.full_name != .base.repo.full_name)}'
-gh api "$R/commits/<sha>/statuses?per_page=100" --jq '[.[] | select(.context == "revisione-agente")][0] | {state, created_at}'
+gh api "$R/pulls/<numero>/reviews?per_page=100" --jq '[.[] | select(.body | startswith("## Revisione dell\u0027agente:"))][-1] | {commit_id, submitted_at, esito: (.body | split("\n")[0])}'
+gh api "$R/issues/<numero>/comments?per_page=100" --jq '.[] | {created_at, body}'
+gh api "$R/pulls/<numero>/comments?per_page=100" --jq '.[] | {created_at, pull_request_review_id, in_reply_to_id, body}'
 ```
 
-Una pull request aperta e non in bozza è in attesa se il suo ultimo commit non ha lo stato `revisione-agente`, oppure se dopo quello stato qualcuno ha risposto alla revisione con un commento. Revisiona tutte quelle in attesa, dalla più vecchia. Se non ce ne sono, termina senza scrivere nulla su GitHub.
+Una pull request aperta e non in bozza è in attesa se l'ultima revisione dell'agente manca o ha un `commit_id` diverso dall'ultimo commit, oppure se dopo quella revisione (`submitted_at`) qualcuno ha risposto con un commento. I commenti su riga pubblicati dalla revisione stessa non sono risposte. Revisiona tutte quelle in attesa, dalla più vecchia. Se non ce ne sono, termina senza scrivere nulla su GitHub.
 
 ## Come revisionare
 
@@ -58,9 +62,9 @@ Se la pull request cambia le regole di revisione o di approvazione, giudicala co
 
 | Esito | Quando |
 | --- | --- |
-| `success` | Nessun problema bloccante e controlli eseguiti |
-| `failure` | Almeno un problema bloccante |
-| `error` | Non è stato possibile verificare qualcosa di necessario, per esempio i test o le specifiche |
+| `approvata` | Nessun problema bloccante e controlli eseguiti |
+| `modifiche richieste` | Almeno un problema bloccante |
+| `non conclusa` | Non è stato possibile verificare qualcosa di necessario, per esempio i test o le specifiche |
 
 È **bloccante** ciò che produce un risultato sbagliato, rischia i dati, apre un problema di sicurezza, viola una regola delle specifiche o delle skill, oppure lascia senza test il criterio di accettazione. Gusti, nomi migliorabili e idee per il futuro sono **suggerimenti**: al massimo cinque, e non bloccano mai.
 
@@ -70,18 +74,15 @@ Nel dubbio non approvare. Scrivi che cosa non sei riuscito a verificare.
 
 Prima controlla che l'ultimo commit sia ancora quello annotato. Se è cambiato, ricomincia dal nuovo.
 
-1. Pubblica una revisione con evento `COMMENT`, legata al commit. Metti i problemi su file e riga quando la riga fa parte delle differenze, gli altri nel riepilogo.
-2. **Per ultimo** scrivi lo stato: così ogni commento successivo risulta una risposta.
+Pubblica una sola revisione con evento `COMMENT`, legata al commit. Metti i problemi su file e riga quando la riga fa parte delle differenze, gli altri nel riepilogo.
 
 ```bash
-gh api -X POST "$R/pulls/<numero>/reviews" --input revisione.json
-gh api -X POST "$R/statuses/<sha>" -f state=success -f context=revisione-agente \
-  -f description="Approvata dall'agente" -f target_url="<indirizzo della revisione>"
+gh api -X POST "$R/pulls/<numero>/reviews" --input revisione.json --jq '{html_url, commit_id}'
 ```
 
-`revisione.json` contiene `commit_id`, `event` (`COMMENT`), `body` e, se servono, `comments` con `path`, `line`, `side` e `body`. La descrizione dello stato ha al massimo 140 caratteri. Se la pubblicazione della revisione fallisce, non scrivere lo stato.
+`revisione.json` contiene `commit_id`, `event` (`COMMENT`), `body` e, se servono, `comments` con `path`, `line`, `side` e `body`. Se la pubblicazione fallisce, la pull request non è revisionata: riferiscilo.
 
-Il riepilogo è in italiano e segue questo schema:
+Il riepilogo è in italiano e segue questo schema. La prima riga contiene uno solo dei tre esiti, scritto esattamente così, perché è quella che viene letta:
 
 ```markdown
 ## Revisione dell'agente: approvata | modifiche richieste | non conclusa
@@ -108,7 +109,7 @@ Alla fine riferisci a Emanuele, per ogni pull request revisionata, numero, esito
 
 Un agente unisce una pull request solo se sono vere entrambe le condizioni:
 
-- l'ultimo commit ha lo stato `revisione-agente` uguale a `success`;
+- l'ultima revisione dell'agente è `approvata` e il suo `commit_id` è l'ultimo commit;
 - Emanuele ha chiesto di unire proprio quella pull request.
 
 Unisci indicando lo SHA revisionato (`gh api -X PUT "$R/pulls/<numero>/merge" -f sha=<sha>`), così un commit arrivato nel frattempo ferma l'unione. Se manca una delle due approvazioni, non unire e di' quale manca.
