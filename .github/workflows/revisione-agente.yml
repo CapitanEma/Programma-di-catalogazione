@@ -1,0 +1,51 @@
+# Riporta l'esito dell'agente revisore come stato "revisione-agente" sull'ultimo commit.
+# La protezione dei rami richiede questo stato: senza approvazione dell'agente GitHub blocca l'unione.
+# Le regole sono in .claude/skills/revisione-pull-request/SKILL.md
+name: Revisione dell'agente
+
+on:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: revisione-agente-${{ github.event.pull_request.number }}
+
+jobs:
+  esito:
+    name: Riporta l'esito
+    # Contano solo le revisioni del proprietario: il repository può essere pubblico e chiunque può commentare.
+    if: github.event.review.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Scrive lo stato sull'ultimo commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .head.sha)
+          last=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/reviews?per_page=100" --jq '.[]' |
+            jq -cs --arg owner "$OWNER" '[.[] | select(.user.login == $owner and .state == "COMMENTED")
+              | select(.body | startswith("## Revisione dell\u0027agente:"))] | last // empty')
+
+          if [ -z "$last" ] || [ "$(jq -r .commit_id <<<"$last")" != "$head" ]; then
+            echo "Nessuna revisione dell'agente sull'ultimo commit: lo stato resta mancante."
+            exit 0
+          fi
+
+          case "$(jq -r '.body | split("\n")[0] | rtrimstr("\r")' <<<"$last")" in
+            "## Revisione dell'agente: approvata") state=success; description="Approvata dall'agente" ;;
+            "## Revisione dell'agente: modifiche richieste") state=failure; description="L'agente chiede modifiche" ;;
+            *) state=error; description="Revisione non conclusa" ;;
+          esac
+
+          gh api -X POST "repos/$REPO/statuses/$head" \
+            -f state="$state" -f context=revisione-agente -f description="$description" \
+            -f target_url="$(jq -r .html_url <<<"$last")" --jq '{state, context}'
