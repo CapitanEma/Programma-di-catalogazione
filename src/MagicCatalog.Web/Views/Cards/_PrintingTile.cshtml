@@ -1,0 +1,15 @@
+@model PrintingItem
+<a class="printing" asp-controller="Cards" asp-action="Printing" asp-route-id="@Model.Id">
+    <partial name="_PrintingImage" />
+    <span class="d-block fw-semibold" lang="@Model.Language">@Model.DisplayName</span>
+    @if (Model.Language == "ja" && Model.DisplayName != Model.Name)
+    {
+        <span class="d-block" lang="en">@Model.Name</span>
+    }
+    <span class="d-block">@Model.SetCode.ToUpperInvariant() n. @Model.CollectorNumber</span>
+    <span class="d-block">@Model.LanguageText</span>
+    @if (Model.Images?.IsEnglishFallback == true)
+    {
+        <span class="d-block small text-body-secondary">Immagine della stampa inglese</span>
+    }
+</a>

@@ -1,0 +1,64 @@
+@model SearchViewModel
+@if (Model.Status.UpdatedAt is null)
+{
+    <div class="alert alert-info">
+        @if (Model.Status.Error is null)
+        {
+            <text>L'importazione del catalogo è in corso: la prima volta servono alcuni minuti. La pagina si aggiorna da sola.</text>
+        }
+        else
+        {
+            <text>L'importazione del catalogo non è riuscita: @Model.Status.Error L'app riproverà da sola.</text>
+        }
+    </div>
+    return;
+}
+@if (Model.Printings.Count > 0)
+{
+    <h2 class="h5">Stampe con questo set e numero</h2>
+    <div class="printings mb-4">
+        @foreach (var printing in Model.Printings)
+        {
+            <partial name="_PrintingTile" model="printing" />
+        }
+    </div>
+}
+@if (Model.Cards.Count > 0)
+{
+    @if (Model.Printings.Count > 0)
+    {
+        <h2 class="h5">Carte con questo nome</h2>
+    }
+    <div class="list-group">
+        @foreach (var card in Model.Cards)
+        {
+            <a class="list-group-item list-group-item-action" asp-action="Details" asp-route-oracleId="@card.OracleId">
+                <span class="fw-semibold">@card.Name</span>
+                @if (card.ItalianName is not null && card.ItalianName != card.Name)
+                {
+                    <span class="d-block" lang="it">@card.ItalianName</span>
+                }
+                @if (card.JapaneseName is not null)
+                {
+                    <span class="d-block" lang="ja">@card.JapaneseName</span>
+                }
+                <span class="d-block small text-body-secondary" lang="en">@card.TypeLine</span>
+            </a>
+        }
+    </div>
+    @if (Model.HasMore)
+    {
+        <p class="mt-3">Sono mostrate le prime @Model.Cards.Count carte: scrivi qualche lettera in più per restringere la ricerca.</p>
+    }
+}
+else if (Model.Printings.Count == 0 && Model.Query.Length > 0)
+{
+    <p>Nessuna carta trovata per "@Model.Query". Controlla il nome, oppure prova con set e numero, per esempio "mh2 123".</p>
+}
+<p class="mt-3 small text-body-secondary">
+    Catalogo Scryfall aggiornato il @Model.Status.UpdatedText.
+    @if (Model.Status.Error is not null)
+    {
+        <text>L'ultimo aggiornamento non è riuscito: @Model.Status.Error L'app riproverà da sola.</text>
+    }
+</p>

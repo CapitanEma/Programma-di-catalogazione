@@ -44,6 +44,33 @@ public class StartupTests(PostgresFixture postgres)
         Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Users.CountAsync(Cancel));
     }
 
+    [Fact(DisplayName = "Avvio: dopo un cambio di password le sessioni già aperte non valgono più")]
+    public async Task ChangedPasswordClosesOpenSessions()
+    {
+        var keys = Directory.CreateTempSubdirectory("magic-keys-");
+        try
+        {
+            await using var before = new CatalogApp(postgres.Container) { KeysPath = keys.FullName };
+            var cookie = SessionCookie(await before.LoginAsync(before.CreateBrowser()));
+            Assert.Equal(HttpStatusCode.OK, (await GetHomeAsync(before, cookie)).StatusCode);
+
+            await using var after = new CatalogApp(postgres.Container)
+            {
+                DatabaseName = before.DatabaseName,
+                KeysPath = keys.FullName,
+                Password = "un'altra password",
+            };
+
+            var response = await GetHomeAsync(after, cookie);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Equal("/Account/Login", response.Headers.Location!.AbsolutePath);
+        }
+        finally
+        {
+            keys.Delete(recursive: true);
+        }
+    }
+
     [Theory(DisplayName = "Avvio: senza credenziali valide l'app non parte e spiega perché")]
     [InlineData("", "password di prova", "Mancano le credenziali")]
     [InlineData("utente", "", "Mancano le credenziali")]
@@ -65,19 +92,15 @@ public class StartupTests(PostgresFixture postgres)
         try
         {
             await using var before = new CatalogApp(postgres.Container) { KeysPath = keys.FullName };
-            var login = await before.LoginAsync(before.CreateBrowser());
-            var cookie = login.Headers.GetValues("Set-Cookie")
-                .Single(value => value.StartsWith(".AspNetCore.Identity.Application=")).Split(';')[0];
+            var cookie = SessionCookie(await before.LoginAsync(before.CreateBrowser()));
 
             await using var after = new CatalogApp(postgres.Container)
             {
                 DatabaseName = before.DatabaseName,
                 KeysPath = keys.FullName,
             };
-            var request = new HttpRequestMessage(HttpMethod.Get, "/");
-            request.Headers.Add("Cookie", cookie);
 
-            Assert.Equal(HttpStatusCode.OK, (await after.CreateBrowser().SendAsync(request, Cancel)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await GetHomeAsync(after, cookie)).StatusCode);
         }
         finally
         {
@@ -98,5 +121,15 @@ public class StartupTests(PostgresFixture postgres)
         var result = new NpgsqlConnectionStringBuilder(DatabaseSettings.BuildConnectionString(configuration));
 
         Assert.Equal(("db", password), (result.Host, result.Password));
+    }
+
+    private static string SessionCookie(HttpResponseMessage login) => login.Headers.GetValues("Set-Cookie")
+        .Single(value => value.StartsWith(".AspNetCore.Identity.Application=")).Split(';')[0];
+
+    private static Task<HttpResponseMessage> GetHomeAsync(CatalogApp app, string cookie)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.Add("Cookie", cookie);
+        return app.CreateBrowser().SendAsync(request, Cancel);
     }
 }

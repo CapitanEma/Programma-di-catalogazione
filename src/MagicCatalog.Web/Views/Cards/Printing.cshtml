@@ -1,0 +1,42 @@
+@model PrintingItem
+@{
+    ViewData["Title"] = Model.DisplayName;
+    ViewData["Size"] = ImageSize.Normal;
+}
+<p><a asp-action="Details" asp-route-oracleId="@Model.OracleId">Tutte le stampe di questa carta</a></p>
+<h1 class="h3" lang="@Model.Language">@Model.DisplayName</h1>
+@if (Model.DisplayName != Model.Name)
+{
+    <p lang="en">@Model.Name</p>
+}
+<div class="row g-4">
+    <div class="col-md-auto printing-large">
+        <partial name="_PrintingImage" />
+        @if (Model.Images?.IsEnglishFallback == true)
+        {
+            <p class="small text-body-secondary mt-2">Immagine della stampa inglese: quella di questa stampa non è disponibile.</p>
+        }
+    </div>
+    <dl class="col">
+        <dt>Espansione</dt>
+        <dd>@Model.SetName (@Model.SetCode.ToUpperInvariant())</dd>
+        <dt>Numero</dt>
+        <dd>@Model.CollectorNumber</dd>
+        <dt>Lingua</dt>
+        <dd>@Model.LanguageText</dd>
+        <dt>Tipo</dt>
+        <dd lang="en">@Model.TypeLine</dd>
+        <dt>Rarità</dt>
+        <dd>@Model.RarityText</dd>
+        <dt>Finiture</dt>
+        <dd>@Model.FinishesText</dd>
+        @if (Model.ReleasedAt is { } date)
+        {
+            <dt>Data di uscita</dt>
+            <dd>@date.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd>
+        }
+    </dl>
+</div>
+@section Scripts {
+    <script type="module" src="~/js/images.js" asp-append-version="true"></script>
+}

@@ -22,6 +22,161 @@ namespace MagicCatalog.Web.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MagicCatalog.Web.Catalog.Card", b =>
+                {
+                    b.Property<Guid>("OracleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ItalianName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JapaneseName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SearchNames")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TypeLine")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("OracleId");
+
+                    b.ToTable("Cards");
+                });
+
+            modelBuilder.Entity("MagicCatalog.Web.Catalog.CatalogUpdate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Added")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Changed")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("FileDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Removed")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Total")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CatalogUpdates");
+                });
+
+            modelBuilder.Entity("MagicCatalog.Web.Catalog.Printing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CollectorNumber")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Colors")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<string[]>("Finishes")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("ImageStatus")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<string[]>("NormalImages")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<Guid>("OracleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("PriceEur")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PriceEurEtched")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PriceEurFoil")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset?>("PricesDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PrintedName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Rarity")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("ReleasedAt")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SetCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SetName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<string[]>("SmallImages")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("TypeLine")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OracleId");
+
+                    b.HasIndex("SetCode", "CollectorNumber");
+
+                    b.ToTable("Printings");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUser", b =>
                 {
                     b.Property<string>("Id")
