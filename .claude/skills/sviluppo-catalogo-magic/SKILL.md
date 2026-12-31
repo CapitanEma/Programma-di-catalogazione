@@ -20,11 +20,10 @@ La fase 1 è l'MVP e ha la precedenza su tutto. Si costruisce in quest'ordine, u
 
 1. **Base:** progetto MVC, PostgreSQL, Docker Compose, login con un solo utente.
 2. **Ricerca (F1):** collegamento a Scryfall. Qui si verificano con carte reali nomi e prezzi in italiano e giapponese.
-3. **Copie e posizioni (F2, F3, F5).**
+3. **Copie e posizioni (F2, F3, F5):** inserimento manuale, modifica, spostamento, eliminazione.
 4. **Consultazione (F4):** elenco e filtri.
-5. **Import CSV (F6).**
 
-Export, valore stimato, completamento dei set, lista dei desideri e annullamento di un import sono fase 2; la fotocamera è fase 3. Non preparare tabelle, schermate o codice per le fasi successive mentre lavori all'MVP.
+Nell'MVP le carte si inseriscono solo a mano. Import ed export CSV, valore stimato, completamento dei set, lista dei desideri e annullamento di un import sono fase 2; la fotocamera è fase 3. Non preparare tabelle, schermate o codice per le fasi successive mentre lavori all'MVP.
 
 Fuori dal progetto: uso senza collegamento al server (niente copie locali né service worker) e backup del database, che Emanuele gestisce con script propri. Non aggiungerli.
 
@@ -52,20 +51,20 @@ App e database girano su un server in rete locale. Dall'esterno ci si collega co
 
 ## Struttura del codice
 
-- **Model:** le regole di dominio (somma delle copie, spostamenti, import, valore) stanno in un progetto C# separato, che non dipende da ASP.NET Core né da Entity Framework. Così si provano senza interfaccia e senza database.
+- **Model:** le regole di dominio (somma delle copie, spostamenti e, dalla fase 2, import e valore) stanno in un progetto C# separato, che non dipende da ASP.NET Core né da Entity Framework. Così si provano senza interfaccia e senza database.
 - **Controller:** ricevono la richiesta, chiamano i servizi e scelgono la View. Niente regole di dominio e niente query.
 - **View:** ricevono un ViewModel già pronto e non accedono al database. Non passare alle View le entità di Entity Framework.
 - **Scryfall:** tutte le chiamate passano da un unico servizio sul server. Il browser scarica da Scryfall solo le immagini.
 - **Database:** lo schema cambia solo con migrazioni di Entity Framework versionate nel repository, mai a mano. Non modificare una migrazione già unita a `develop`: aggiungine una nuova. Rileggi il codice generato: rinominare una proprietà può diventare un'eliminazione con perdita di dati.
 - **File dell'interfaccia:** Bootstrap, stili e script sono serviti dall'app, non da siti esterni.
-- **JavaScript:** solo per ricerca, filtri e anteprima dell'import. Le regole di dominio restano in C#: non riscriverle nel browser.
+- **JavaScript:** solo per ricerca, scelta della stampa e filtri. Le regole di dominio restano in C#: non riscriverle nel browser.
 
 ## Accesso e sicurezza
 
 - Il login è richiesto per tutta l'app in modo predefinito; si apre solo ciò che serve per accedere. Non affidarti al ricordarti `[Authorize]` su ogni controller.
 - La registrazione di nuovi utenti è disattivata e l'app non è esposta su internet: si raggiunge solo dalla rete locale e tramite VPN.
 - Ogni richiesta che modifica dati usa POST e il token antifalsificazione, anche quando parte da JavaScript.
-- I testi da CSV e Scryfall non passano da `Html.Raw`.
+- I testi che arrivano da fuori (Scryfall, note, in futuro i CSV) non passano da `Html.Raw`.
 - Nessuna password o chiave nel repository, nemmeno in `appsettings.json` o nel file di Docker Compose. Aggiungi un file di esempio senza valori veri.
 
 ## Lingua
@@ -79,8 +78,6 @@ App e database girano su un server in rete locale. Dall'esterno ci si collega co
 | Stampa | `Printing` |
 | Voce di collezione | `CollectionEntry` |
 | Posizione | `Location` |
-| Importazione | `ImportBatch` |
-| Desiderio | `Wish` |
 | Finitura | `Finish` |
 | Condizione | `Condition` |
 

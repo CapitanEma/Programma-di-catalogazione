@@ -1,11 +1,11 @@
 ---
 name: regole-collezione-magic
-description: Regole sui dati del catalogo Magic. Usala quando il lavoro tocca copie possedute, quantità, finiture, condizioni, posizioni, spostamenti, import o export CSV, annullamenti o le relative tabelle.
+description: Regole sui dati del catalogo Magic. Usala quando il lavoro tocca inserimento delle carte, copie possedute, quantità, finiture, condizioni, posizioni, spostamenti, import o export CSV, annullamenti o le relative tabelle.
 ---
 
 # Regole della collezione
 
-Riferimento: "Modello dei dati" e "Formato CSV" nelle [specifiche](https://claude.ai/artifact/EhHe89btwLXRtVsiwKKgwy). Il metodo di lavoro è in `sviluppo-catalogo-magic`.
+Riferimento: "Come si aggiunge una carta" e "Modello dei dati" nelle [specifiche](https://claude.ai/artifact/EhHe89btwLXRtVsiwKKgwy). Il metodo di lavoro è in `sviluppo-catalogo-magic`.
 
 ## Stampa e voce sono cose diverse
 
@@ -17,7 +17,7 @@ Solo se coincidono **tutti** questi campi: stampa, finitura, condizione, lingua,
 
 - Se coincidono, si somma la quantità. Se uno è diverso, è un'altra voce.
 - Due campi vuoti coincidono. In Postgres un vincolo di unicità normale considera diversi due `NULL`: usa `NULLS NOT DISTINCT` (con Npgsql, `AreNullsDistinct(false)` sull'indice), altrimenti nascono doppioni.
-- La regola vale ovunque: aggiunta, modifica, spostamento, import. Scrivila in un solo punto.
+- La regola vale ovunque: aggiunta, modifica, spostamento e, in futuro, import. Scrivila in un solo punto.
 - Il vincolo deve esistere anche nel database.
 - Le note fanno parte del confronto, ma un indice PostgreSQL rifiuta valori troppo lunghi: fissa una lunghezza massima e avvisa l'utente quando la supera.
 - Tratta note vuote e note assenti come lo stesso valore.
@@ -33,7 +33,7 @@ Solo se coincidono **tutti** questi campi: stampa, finitura, condizione, lingua,
 | Posizione | Obbligatoria; se manca, "Da sistemare" |
 | Numero di collezione | Testo, mai numero: può contenere lettere e simboli |
 
-Se la stampa italiana o giapponese manca su Scryfall, collega la stampa inglese con lo stesso set e numero e lascia la lingua reale (`it` o `ja`) sulla voce. Le altre lingue non sono previste: se un import ne contiene una, mostra la riga nell'anteprima e lascia decidere l'utente.
+Se la stampa italiana o giapponese manca su Scryfall, collega la stampa inglese con lo stesso set e numero e lascia la lingua reale (`it` o `ja`) sulla voce. Le altre lingue non sono previste.
 
 ## Posizioni
 
@@ -43,52 +43,52 @@ Se la stampa italiana o giapponese manca su Scryfall, collega la stampa inglese 
 
 ## Operazioni tutto o niente
 
-Import e spostamenti riescono per intero o non cambiano nulla. Esegui l'intera operazione in una sola transazione del database. Con Entity Framework, un solo `SaveChanges` è già una transazione; se l'operazione ne richiede più di uno, aprine una esplicita.
+Aggiunte e spostamenti riescono per intero o non cambiano nulla. Esegui l'intera operazione in una sola transazione del database. Con Entity Framework, un solo `SaveChanges` è già una transazione; se l'operazione ne richiede più di uno, aprine una esplicita.
 
 Esempio di spostamento: 2 copie su 5 dal raccoglitore alla scatola. Il raccoglitore resta a 3. Se nella scatola c'è già la stessa voce, la sua quantità cresce di 2; altrimenti nasce una voce da 2. Il totale prima e dopo è uguale.
 
-## Import CSV
+## Aggiungere una carta (F2)
 
-1. Leggi il file senza salvare nulla.
-2. Riconosci le colonne di ManaBox. La sua guida elenca nome, codice o nome del set, quantità, foil, numero, lingua, condizione, prezzo e valuta di acquisto, ID Scryfall. Alcune intestazioni hanno varianti (`Card number` o `Collector number`). La guida non elenca i valori ammessi: verificali su un'esportazione reale di Emanuele prima di fissarli nel codice.
-3. Identifica ogni riga in quest'ordine: ID Scryfall, poi set e numero, poi nome e set.
-4. Se la lingua della riga non coincide con quella della stampa trovata, cerca la stampa nella lingua della riga; se manca, applica il ripiego sull'inglese e segnalalo nell'anteprima.
-5. Mostra l'anteprima: righe riconosciute, righe con più stampe possibili, righe non riconosciute.
-6. Per le righe ambigue sceglie l'utente. Non scegliere una stampa al suo posto.
-7. Salva solo dopo la conferma. Se l'utente chiude l'anteprima, non cambia nulla.
+È l'unico modo di inserire carte nell'MVP:
 
-Nessuna riga si perde in silenzio: riconosciute + ambigue + non riconosciute = righe del file. Per ogni riga non riconosciuta mostra numero di riga e motivo. Un valore sconosciuto (condizione, lingua, finitura) è un problema da mostrare, non da sostituire con il valore iniziale.
+1. L'utente cerca la carta per nome, oppure per set e numero.
+2. Sceglie l'espansione tra quelle in cui la carta è uscita.
+3. Sceglie l'illustrazione tra le stampe di quell'espansione, mostrate con immagine e numero. Se la stampa è una sola, è già selezionata.
+4. Indica il numero di copie e salva.
 
-Corrispondenza delle condizioni ManaBox, da confermare sul file reale: mint MT, near_mint NM, excellent EX, good GD, light_played LP, played PL, poor PO.
+Per salvare basta il numero di copie. Gli altri campi sono già compilati e si possono cambiare: condizione NM, lingua della stampa scelta, posizione "Da sistemare", finitura normale. Questi valori iniziali sono una proposta delle specifiche.
 
-Leggi il file come UTF-8 e controlla che i nomi giapponesi restino leggibili. Se la codifica è diversa, avvisa: non salvare nomi illeggibili.
+- Se la stampa non esiste in finitura normale, proponi una finitura che esiste: un valore iniziale non valido bloccherebbe il salvataggio.
+- La stessa stampa può comparire in più lingue: mostra la lingua, non presentarle come illustrazioni diverse.
+- Se l'utente cambia la lingua, collega la stampa in quella lingua; se manca, applica il ripiego sull'inglese descritto sopra.
+- Il browser invia l'ID Scryfall e i campi della voce, non i dati della carta: quelli li prende il server da Scryfall.
+- Stampa e voce si salvano insieme, nella stessa transazione.
+- Un doppio clic su "Salva" non deve aggiungere le copie due volte.
+- Dopo il salvataggio conferma che cosa è stato aggiunto e torna alla ricerca, pronta per la carta successiva.
 
-## Annullare un import (fase 2)
+## CSV (fase 2)
 
-Non fa parte dell'MVP, e nemmeno la tabella delle importazioni. Nell'MVP la protezione è l'anteprima: scrivi lì, prima della conferma, quante copie verranno aggiunte.
+Import (F6), export (F7) e annullamento di un import non fanno parte dell'MVP: niente codice, tabelle o schermate dedicate.
 
-Quando si realizzerà: togli solo le quantità aggiunte da quell'import, non le copie che c'erano già.
+**Punto aperto:** la struttura del file la definisce Emanuele. Non sceglierne una e non dare per scontato il formato di un'altra app. Prima di sviluppare F6 leggi le specifiche e, se manca ancora, chiedila.
 
-**Punto aperto:** le specifiche non dicono che cosa fare se, dopo l'import, quelle copie sono state spostate, modificate o eliminate. Chiedi a Emanuele prima di realizzarlo. Non toccare mai altre voci per far tornare i conti.
+Quando si svilupperanno, valgono già questi criteri delle specifiche:
 
-## Export CSV (fase 2)
+- Le righe non riconosciute sono elencate, nessuna si perde in silenzio, e nulla si salva prima della conferma.
+- Il file esportato, reimportato in un catalogo vuoto, ricrea la stessa collezione.
 
-Il file esportato, reimportato in un catalogo vuoto, deve ricreare la stessa collezione. Le colonne di ManaBox non bastano: servono anche nome e tipo della posizione, note, data di acquisto e la finitura etched. Aggiungi colonne proprie e falle riconoscere all'import.
-
-L'export contiene tutta la collezione, non solo le voci filtrate. Non sostituisce il backup del database, che Emanuele gestisce con script propri.
-
-## Numeri e date nei CSV
-
-Vale già per l'import dell'MVP. Prezzi e date nel file hanno un formato fisso, indipendente dalla lingua del computer: in C# usa `CultureInfo.InvariantCulture` sia in lettura sia in scrittura. Con le impostazioni italiane `1.50` può essere letto come 150.
+**Altro punto aperto:** le specifiche non dicono che cosa succede se si annulla un import dopo aver spostato, modificato o eliminato quelle copie. Chiedi a Emanuele prima di realizzarlo.
 
 ## Casi da provare sempre
 
-- La stessa voce aggiunta due volte, con note e dati di acquisto vuoti.
+- La stessa voce aggiunta due volte, con note e dati di acquisto vuoti: una sola voce, quantità sommata.
+- Aggiunta indicando solo il numero di copie.
+- Carta con una sola stampa nell'espansione e carta con più illustrazioni.
+- Stampa che esiste solo foil.
+- Quantità zero, negativa o non numerica: rifiutata con un messaggio.
 - Spostamento parziale, totale e verso una posizione che ha già la stessa voce.
 - Modifica che rende una voce uguale a un'altra: si fondono.
-- Import interrotto da un errore a metà: nessun cambiamento.
-- Import con la stessa carta su due righe.
-- Import con virgole, virgolette, accenti, caratteri giapponesi e a capo nei campi; dalla fase 2 anche export e reimport.
+- Errore a metà di un'aggiunta o di uno spostamento: nessun cambiamento.
 - La stessa carta in italiano, inglese e giapponese: tre voci distinte, anche quando due usano la stessa stampa inglese come ripiego.
 
 ## Da quali ipotesi dipende

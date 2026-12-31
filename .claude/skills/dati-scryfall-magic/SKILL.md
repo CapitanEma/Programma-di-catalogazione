@@ -11,7 +11,7 @@ Scryfall è l'unica fonte esterna di carte, immagini e prezzi. Limiti e campi qu
 
 Ogni chiamata passa dal servizio Scryfall sul server, che gestisce coda, cache ed errori. Controller, View e JavaScript non chiamano mai `api.scryfall.com`: il browser scarica solo le immagini.
 
-I limiti valgono per tutta l'app, quindi la coda è una sola, condivisa da ricerche, import e aggiornamento dei prezzi. In ASP.NET Core registrala come singleton: un client HTTP tipizzato viene ricreato a ogni uso e, da solo, non ricorda le chiamate precedenti.
+I limiti valgono per tutta l'app, quindi la coda è una sola, condivisa da tutte le funzioni: ricerca, inserimento e, dalla fase 2, import e prezzi. In ASP.NET Core registrala come singleton: un client HTTP tipizzato viene ricreato a ogni uso e, da solo, non ricorda le chiamate precedenti.
 
 ## Limiti
 
@@ -35,9 +35,10 @@ Fonte: [limiti di Scryfall](https://scryfall.com/docs/api/rate-limits).
 | Cercare per nome e vedere tutte le stampe | `/cards/search` con `unique=prints` |
 | Includere le stampe non inglesi | aggiungere `include_multilingual=true` (di norma è spento) |
 | Stampa da set e numero | `/cards/:set/:numero`, con `/it` per l'italiano e `/ja` per il giapponese |
-| Molte carte (import, prezzi) | `POST /cards/collection`, massimo 75 per richiesta |
+| Molte carte (dalla fase 2: import, prezzi) | `POST /cards/collection`, massimo 75 per richiesta |
 
-- La ricerca restituisce fino a 175 carte per pagina: gestisci le pagine successive.
+- Per l'inserimento servono tutte le stampe della carta scelta, raggruppate per espansione. La ricerca restituisce fino a 175 carte per pagina: leggi anche le pagine successive, altrimenti alle carte ristampate molte volte mancano delle espansioni.
+- Un nome cercato può corrispondere a carte diverse. Fai scegliere prima la carta, poi mostra solo le sue stampe, riconoscendole da `oracle_id`.
 - In `/cards/collection` le carte mancanti finiscono in `not_found` e spostano le posizioni. Abbina i risultati per ID o per set e numero, mai per ordine ([documentazione](https://scryfall.com/docs/api/cards/collection)).
 - Gli identificatori con il solo `name` o con `oracle_id` restituiscono l'edizione più recente: non usarli per decidere quale stampa possiede l'utente.
 - La documentazione di `/cards/collection` non parla della lingua. Per una stampa italiana o giapponese usa l'ID Scryfall oppure `/cards/:set/:numero/it` o `/ja`. Controlla sempre che `lang` nella risposta sia la lingua richiesta.
@@ -54,10 +55,10 @@ Fonte: [oggetto carta](https://scryfall.com/docs/api/cards).
 
 ## Lingue: italiano, inglese, giapponese
 
-La collezione contiene carte in queste tre lingue. I codici Scryfall sono `it`, `en`, `ja`. Sulle carte il giapponese è stampato "JP": accetta `jp` in ingresso, ma salva `ja` ([lingue](https://scryfall.com/docs/api/languages)).
+La collezione contiene carte in queste tre lingue. I codici Scryfall sono `it`, `en`, `ja`. Sulle carte il giapponese è stampato "JP": salva sempre `ja` ([lingue](https://scryfall.com/docs/api/languages)).
 
 - Sui set vecchi la copertura delle lingue diverse dall'inglese è limitata. Se la stampa italiana o giapponese manca, proponi quella inglese dello stesso set e numero, mantieni la lingua reale sulla voce e avvisa l'utente.
-- Se non esiste nemmeno la stampa inglese con lo stesso set e numero, non collegarne una simile: mostra la carta come non riconosciuta e lascia scegliere l'utente.
+- Se non esiste nemmeno la stampa inglese con lo stesso set e numero, non collegarne una simile: avvisa l'utente e lascia scegliere a lui.
 - Con una tastiera giapponese il testo si compone in più passaggi: non avviare la ricerca finché la composizione non è finita (`compositionend`).
 - Non scartare le ricerche brevi in giapponese: un nome può avere pochissimi caratteri.
 
