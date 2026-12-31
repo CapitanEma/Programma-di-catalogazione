@@ -36,7 +36,14 @@ jobs:
               | select(.body | startswith("## Revisione dell\u0027agente:"))] | last // empty')
 
           if [ -z "$last" ] || [ "$(jq -r .commit_id <<<"$last")" != "$head" ]; then
-            echo "Nessuna revisione dell'agente sull'ultimo commit: lo stato resta mancante."
+            # Se un'approvazione già riportata è stata modificata o annullata, non deve restare valida.
+            previous=$(gh api "repos/$REPO/commits/$head/status" --jq '.statuses[] | select(.context == "revisione-agente") | .state')
+            if [ "$previous" = success ]; then
+              gh api -X POST "repos/$REPO/statuses/$head" -f state=error -f context=revisione-agente \
+                -f description="Approvazione dell'agente non più valida" --jq '{state, context}'
+            else
+              echo "Nessuna revisione dell'agente sull'ultimo commit: niente da riportare."
+            fi
             exit 0
           fi
 
